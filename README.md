@@ -10,8 +10,8 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
 | Phase | Content | Status |
 | --- | --- | --- |
 | 1 | Setup (Docker, n8n, API access) | done |
-| 2 | Anonymisation, score, note + tests | done (waiting for OK) |
-| 3 | JOIN API check | – |
+| 2 | Anonymisation, score, note + tests | done |
+| 3 | JOIN API check ([findings](docs/join-api-notes.md)) | done, decisions open |
 | 4 | Workflow dry run (test job, `WRITE_BACK=false`) | – |
 | 5 | Write-back on test job | – |
 | 6 | Live jobs (only after explicit OK + DPA) | – |
