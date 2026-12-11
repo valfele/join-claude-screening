@@ -1,0 +1,105 @@
+{
+  "jobId": "TODO-JOIN-JOB-ID",
+  "jobSlug": "senior-sales-manager-digital-health",
+  "jobTitle": "Senior Sales Manager Digital Health (m/w/d)",
+  "criteria": [
+    {
+      "id": "b2b-vertrieb-3-jahre",
+      "type": "MUST",
+      "weight": 3,
+      "title": "Mindestens 3 Jahre B2B-Vertrieb",
+      "description": "Positionen in Sales, Account Management oder Business Development mit eigener Umsatzverantwortung, zusammen mindestens 3 Jahre.",
+      "source": "cv"
+    },
+    {
+      "id": "branchenerfahrung",
+      "type": "NICE",
+      "weight": 3,
+      "title": "Branchenerfahrung: Firmenfitness, BGM, Digital Health, Arbeitsschutz",
+      "description": "Positionen bei Anbietern wie Egym Wellpass, Hansefit oder Urban Sports Club (Firmenkunden), bei BGM-Dienstleistern, im BGM von Krankenkassen, bei BG-nahen oder Arbeitsschutz-Dienstleistern oder bei Digital-Health-Anbietern für Unternehmen.",
+      "source": "cv"
+    },
+    {
+      "id": "wiederkehrende-umsaetze",
+      "type": "NICE",
+      "weight": 3,
+      "title": "Vertrieb von Lösungen mit wiederkehrenden Umsätzen",
+      "description": "Vertrieb von SaaS, Abo-Modellen oder Mitgliedschaften.",
+      "source": "cv"
+    },
+    {
+      "id": "abschlussstaerke-zahlen",
+      "type": "NICE",
+      "weight": 3,
+      "title": "Abschlussstärke mit Zahlen",
+      "description": "Quote, Umsatz, Dealgröße, Rankings oder Auszeichnungen. Ohne Zahlen im CV gilt „nicht beurteilbar“; kein Grund für ein Nein, Zahlen werden im Interview abgefragt.",
+      "source": "cv"
+    },
+    {
+      "id": "full-cycle-neu-bestand",
+      "type": "NICE",
+      "weight": 2,
+      "title": "Full-Cycle, Neu- und Bestandskunden",
+      "description": "Verantwortung vom Erstkontakt bis zum Abschluss sowie für Verlängerung und Ausbau bei Bestandskunden.",
+      "source": "cv"
+    },
+    {
+      "id": "fuehrungspotenzial",
+      "type": "NICE",
+      "weight": 2,
+      "title": "Führungspotenzial (Head of Sales)",
+      "description": "Teamleitung, Mentoring oder Einarbeitung von Kolleg:innen, Aufbau von Prozessen oder Playbooks.",
+      "source": "cv"
+    },
+    {
+      "id": "crm-tools",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Erfahrung mit CRM-Tools",
+      "description": "HubSpot, Salesforce, Pipedrive o. ä.",
+      "source": "cv"
+    },
+    {
+      "id": "englisch-fliessend",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Englisch fließend (C1)",
+      "description": "Formularfrage „Wie gut sprichst du Englisch?“: Fließend (C1) oder Verhandlungssicher/Muttersprache (C2) = erfüllt, Gut (B1–B2) = teilweise, Grundkenntnisse = nicht erfüllt.",
+      "source": "form"
+    },
+    {
+      "id": "wohnort-zielregion",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Wohnort in einer der 5 Regionen",
+      "description": "Wohnort (nur die Stadt) im Raum Stuttgart/Ludwigsburg, Ruhrgebiet, Hamburg, Berlin oder München. Straße und PLZ werden vorher entfernt; fehlt die Stadt, gilt „nicht beurteilbar“.",
+      "source": "cv"
+    },
+    {
+      "id": "reisebereitschaft",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Reisebereitschaft für Kundentermine",
+      "description": "Nur wenn im CV oder Anschreiben erwähnt (z. B. Außendienst, Reisetätigkeit), sonst „nicht beurteilbar“.",
+      "source": "cv"
+    },
+    {
+      "id": "keine-vollzeit",
+      "type": "EXCLUDE",
+      "weight": 1,
+      "title": "Sucht keine Vollzeitstelle",
+      "description": "Bewerbung erkennbar für Praktikum, Werkstudentenjob oder Teilzeit.",
+      "source": "cv"
+    }
+  ],
+  "flags": [
+    {
+      "id": "eher-sales-manager",
+      "title": "Weniger als 3 Jahre B2B-Vertrieb",
+      "description": "Das MUST „Mindestens 3 Jahre B2B-Vertrieb“ ist nicht erfüllt. Bewerbung zusätzlich gegen die Kriterien „Sales Manager Digital Health“ prüfen.",
+      "tag": "KI: Eher Sales Manager",
+      "neverReject": true
+    }
+  ],
+  "thresholds": { "yes": 60, "unsure": 40 }
+}

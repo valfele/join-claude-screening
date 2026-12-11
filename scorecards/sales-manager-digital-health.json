@@ -1,0 +1,121 @@
+{
+  "jobId": "TODO-JOIN-JOB-ID",
+  "jobSlug": "sales-manager-digital-health",
+  "jobTitle": "Sales Manager Digital Health (m/w/d)",
+  "criteria": [
+    {
+      "id": "b2b-vertrieb-erste-erfahrung",
+      "type": "NICE",
+      "weight": 3,
+      "title": "Erste Erfahrung im B2B-Vertrieb",
+      "description": "Praktikum, Werkstudentenjob oder erste Berufsjahre in Sales, Business Development, Account Management oder Inside Sales.",
+      "source": "cv"
+    },
+    {
+      "id": "branchenerfahrung",
+      "type": "NICE",
+      "weight": 3,
+      "title": "Branchenerfahrung: Firmenfitness, BGM, Digital Health, Arbeitsschutz",
+      "description": "Positionen bei Anbietern wie Egym Wellpass, Hansefit oder Urban Sports Club (Firmenkunden), bei BGM-Dienstleistern, im BGM von Krankenkassen, bei BG-nahen oder Arbeitsschutz-Dienstleistern oder bei Digital-Health-Anbietern für Unternehmen.",
+      "source": "cv"
+    },
+    {
+      "id": "wiederkehrende-umsaetze",
+      "type": "NICE",
+      "weight": 3,
+      "title": "Vertrieb von Lösungen mit wiederkehrenden Umsätzen",
+      "description": "Vertrieb von SaaS, Abo-Modellen oder Mitgliedschaften.",
+      "source": "cv"
+    },
+    {
+      "id": "kundenkontakt-ueberzeugen",
+      "type": "NICE",
+      "weight": 3,
+      "title": "Erfahrung im Kundenkontakt und im Überzeugen",
+      "description": "B2B- oder B2C-Vertrieb, Kundenservice, Promotion, Einzelhandel, Gastronomie, Fundraising, Debattierclub.",
+      "source": "cv"
+    },
+    {
+      "id": "ehrgeiz-messbare-erfolge",
+      "type": "NICE",
+      "weight": 2,
+      "title": "Ehrgeiz mit messbaren Erfolgen",
+      "description": "Zahlen und Ergebnisse (Zielerreichung, Rankings, Preise), Leistungssport, sehr gute Noten trotz Nebenjob.",
+      "source": "cv"
+    },
+    {
+      "id": "eigeninitiative-startup",
+      "type": "NICE",
+      "weight": 2,
+      "title": "Eigeninitiative und Start-up-Mentalität",
+      "description": "Eigene Gründung oder Projekte, Start-up-Erfahrung, Leitung im Ehrenamt oder in einer Hochschulgruppe.",
+      "source": "cv"
+    },
+    {
+      "id": "studium-ausbildung",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Abgeschlossenes Studium oder Ausbildung",
+      "description": "Abschluss genannt oder bis zum Start erwartet; Fachrichtung egal.",
+      "source": "cv"
+    },
+    {
+      "id": "branchenbezug-studium",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Bezug zur Branche über Studium oder Praktikum",
+      "description": "Studienschwerpunkt, Abschlussarbeit oder Praktikum in Gesundheitsmanagement, Digital Health, HR oder Arbeitsschutz.",
+      "source": "cv"
+    },
+    {
+      "id": "crm-tools",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Erfahrung mit CRM-Tools",
+      "description": "HubSpot, Salesforce, Pipedrive o. ä.",
+      "source": "cv"
+    },
+    {
+      "id": "englisch-fliessend",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Englisch fließend (C1)",
+      "description": "Formularfrage „Wie gut sprichst du Englisch?“: Fließend (C1) oder Verhandlungssicher/Muttersprache (C2) = erfüllt, Gut (B1–B2) = teilweise, Grundkenntnisse = nicht erfüllt.",
+      "source": "form"
+    },
+    {
+      "id": "wohnort-zielregion",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Wohnort in einer der 5 Regionen",
+      "description": "Wohnort (nur die Stadt) im Raum Stuttgart/Ludwigsburg, Ruhrgebiet, Hamburg, Berlin oder München. Straße und PLZ werden vorher entfernt; fehlt die Stadt, gilt „nicht beurteilbar“.",
+      "source": "cv"
+    },
+    {
+      "id": "reisebereitschaft",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Reisebereitschaft für Kundentermine",
+      "description": "Nur wenn im CV oder Anschreiben erwähnt (z. B. Außendienst, Reisetätigkeit), sonst „nicht beurteilbar“.",
+      "source": "cv"
+    },
+    {
+      "id": "keine-vollzeit",
+      "type": "EXCLUDE",
+      "weight": 1,
+      "title": "Sucht keine Vollzeitstelle",
+      "description": "Bewerbung erkennbar für Praktikum, Werkstudentenjob oder Teilzeit.",
+      "source": "cv"
+    }
+  ],
+  "flags": [
+    {
+      "id": "erfahren-senior-pruefen",
+      "title": "Mehr als 3 Jahre B2B-Vertrieb oder Berufserfahrung in der Branche",
+      "description": "Mehr als 3 Jahre in Sales, Account Management oder Business Development mit B2B-Kunden, oder Positionen bei Anbietern aus Firmenfitness/Corporate Benefits, BGM, Digital Health oder Arbeitsschutz.",
+      "tag": "KI: Erfahren – auch für Senior prüfen",
+      "neverReject": true
+    }
+  ],
+  "thresholds": { "yes": 50, "unsure": 30 }
+}
