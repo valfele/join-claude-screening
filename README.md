@@ -13,7 +13,7 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
 | 2 | Anonymisation, score, note + tests | done |
 | 3 | JOIN API check ([findings](docs/join-api-notes.md)) | done |
 | 4 | Workflow dry run (test job, `WRITE_BACK=false`) | done |
-| 5 | Write-back on test job ([acceptance results](docs/acceptance-phase5.md)) | done, 4 points open |
+| 5 | Write-back on test job ([acceptance results](docs/acceptance-phase5.md)) | done (approved 2026-12-11); schedule on for test jobs |
 | 6 | Live jobs (only after explicit OK + DPA) | – |
 | 7 | Handover to company n8n | – |
 
