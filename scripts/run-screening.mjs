@@ -42,7 +42,7 @@ if (reIdx > 0) {
 const started = new Date();
 const { executionId } = await n8n('POST', `/workflows/${wf.id}/run`, {
   runData: {},
-  destinationNode: { nodeName: 'Lauf-Zusammenfassung', mode: 'inclusive' },
+  destinationNode: { nodeName: 'Fehlermeldung an Teams', mode: 'inclusive' },
 });
 console.log(`Run started (execution ${executionId}) …`);
 

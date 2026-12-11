@@ -5,7 +5,7 @@ Run on 2026-12-11 on JOIN test job `17032379` "Test Sales Manager (m/w/d)" with 
 | Acceptance criterion (spec) | Result |
 | --- | --- |
 | Every new test application gets exactly one note and one `KI <label>:` tag | ✅ 11/11 after the first run (first 1 application alone, then the other 10) |
-| By the next scheduled run (changed 2026-12-11: every 2nd hour 08–16, Mon–Fri) | ⏳ schedule can be switched on once the SMTP credential exists (n8n refuses to activate a workflow with a node missing its credential) |
+| By the next scheduled run (changed 2026-12-11: every 2nd hour 08–16, Mon–Fri) | ⏳ schedule switched on 2026-12-11 (test jobs only); check with the next new application |
 | Re-running creates no duplicate notes or tags | ✅ re-run: "new: 0", notes and tags unchanged |
 | Scanned PDF ends as manual review; no CV → nothing written (changed 2026-12-11) | ✅ scanned PDF (and the `.txt` CV: "format not supported") · no CV: covered by unit test only (JOIN requires a CV, so no such test application exists) |
 | No name, email, phone, URL, address or date of birth in any text sent to Claude | ✅ checked on the execution data of the dry run (9 requests) + unit tests for all 10 fixtures |
@@ -16,7 +16,7 @@ Run on 2026-12-11 on JOIN test job `17032379` "Test Sales Manager (m/w/d)" with 
 | Changing a job's thresholds changes the recommendation of new assessments | ✅ `yes` set to 101 → fixture 01 (score 100) Ja → Unsicher after re-assessment; reset to 70/40 |
 | Recommendation plausible for the 4 fits and 3 misfits | 👀 Valentin's review (see notes in JOIN). Misfits 3/3 Nein. Fits: 01 Ja; 03/04 Unsicher only because "Deutsch verhandlungssicher" is not stated in the CV (the form's German question would answer it – API-created test applications have no answers); 02 Nein is correct (German B2, the fixture was mislabelled) |
 | No stage change, rejection or email | ✅ all 11 still `ACTIVE` / `APPLICATION_REVIEW`; the workflow contains no such endpoint (unit test) |
-| Forced error produces an alert (email, added 2026-12-11) and no partial write | ✅ no partial write: unknown model id → status `error` (step `claude_api`, HTTP 404) in the log, no note, tags unchanged; next run with the right model assessed it normally · ⏳ alert: channel (email or Teams) still open · JOIN 500 not forced |
+| Forced error produces an alert (Teams, added 2026-12-11) and no partial write | ✅ no partial write: unknown model id → status `error` (step `claude_api`, HTTP 404) in the log, no note, tags unchanged; next run with the right model assessed it normally · ⏳ alert: channel (email or Teams) still open · JOIN 500 not forced |
 | Workflow exported as JSON + README | ✅ `workflow/screening.json` (built from the repo); handover README in phase 7 |
 
 ## Hand calculation (test scorecard: MUST b2b ×3, MUST German ×1, NICE SaaS ×2, NICE market ×2, NICE region ×1 → total weight 9)
@@ -34,3 +34,9 @@ The spec describes a manual-trigger sub-workflow per job id. Implemented more si
 ## Cost of phase 5
 
 19 Claude calls, ~87,300 input / ~10,400 output tokens ≈ $0.28 (Sonnet 5.5: $2 / $10 per million tokens).
+
+## Error alert (Teams, 2026-12-11)
+
+- Test message via `node scripts/test-teams.mjs` → HTTP 202.
+- Run with an application in error (Test II, CV download 404) → node "Fehlermeldung an Teams" sent 1 message (execution 17).
+- Error workflow (run aborts as a whole) is published and set as error workflow; not forced yet (n8n only triggers it for scheduled runs).

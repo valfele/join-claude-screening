@@ -14,7 +14,7 @@
     },
     {
       "id": "n102",
-      "name": "Mail vorbereiten",
+      "name": "Meldung vorbereiten",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -23,32 +23,27 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Error workflow \"JOIN KI-Screening – Fehlermeldung\": the whole run failed (e.g. JOIN not reachable,\n// wrong configuration). Sends a short email: workflow, node, technical message – no personal data.\nconst e = $json.execution || {};\nconst to = String($env.ALERT_EMAIL || '').trim();\nif (!to) return [];\nconst msg = String((e.error && e.error.message) || 'unbekannter Fehler').slice(0, 300);\nreturn [\n  {\n    json: {\n      to,\n      from: String($env.ALERT_FROM || '').trim() || to,\n      subject: 'KI-Screening: Lauf abgebrochen',\n      text: [\n        'Ein Lauf des KI-Screenings ist abgebrochen. In JOIN wurde dabei nichts Unvollständiges geschrieben;',\n        'nicht bearbeitete Bewerbungen kommen im nächsten Lauf dran.',\n        '',\n        `Workflow: ${($json.workflow && $json.workflow.name) || ''}`,\n        `Schritt: ${e.lastNodeExecuted || '-'}`,\n        `Fehler: ${msg}`,\n        `Ausführung: ${e.url || e.id || '-'}`,\n      ].join('\\n'),\n    },\n  },\n];\n"
+        "jsCode": "// Error workflow \"JOIN KI-Screening – Fehlermeldung\": the whole run failed (e.g. JOIN not reachable,\n// wrong configuration). Short Teams message: workflow, node, technical message – no personal data.\n// ---- src/teams.js (generated, edit the file in the repo) ----\n// Teams message for error alerts (Teams \"Workflows\" webhook: post to a channel). Pure function,\n// copied into the n8n Code nodes. Content: ids, step, technical message – no personal data.\nfunction teamsPayload(title, lines) {\n  return {\n    type: 'message',\n    attachments: [\n      {\n        contentType: 'application/vnd.microsoft.card.adaptive',\n        contentUrl: null,\n        content: {\n          $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',\n          type: 'AdaptiveCard',\n          version: '1.4',\n          body: [\n            { type: 'TextBlock', text: title, weight: 'Bolder', size: 'Medium', wrap: true },\n            ...lines.map((l) => ({ type: 'TextBlock', text: l, wrap: true, spacing: 'Small' })),\n          ],\n        },\n      },\n    ],\n  };\n}\n\nif (typeof module !== 'undefined' && module.exports) module.exports = { teamsPayload };\n// ---- end src/teams.js ----\nconst e = $json.execution || {};\nif (!String($env.TEAMS_WEBHOOK_URL || '').trim()) return [];\nconst msg = String((e.error && e.error.message) || 'unbekannter Fehler').slice(0, 300);\nreturn [\n  {\n    json: {\n      payload: teamsPayload('KI-Screening: Lauf abgebrochen', [\n        'In JOIN wurde dabei nichts Unvollständiges geschrieben; nicht bearbeitete Bewerbungen kommen im nächsten Lauf dran.',\n        `Schritt: ${e.lastNodeExecuted || '-'}`,\n        `Fehler: ${msg}`,\n        `Ausführung: ${e.url || e.id || '-'}`,\n      ]),\n    },\n  },\n];\n"
       }
     },
     {
       "id": "n103",
-      "name": "Mail senden",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
+      "name": "An Teams senden",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         480,
         0
       ],
       "onError": "continueRegularOutput",
-      "credentials": {
-        "smtp": {
-          "name": "SMTP Fehlermeldung"
-        }
-      },
       "parameters": {
-        "fromEmail": "={{ $json.from }}",
-        "toEmail": "={{ $json.to }}",
-        "subject": "={{ $json.subject }}",
-        "emailFormat": "text",
-        "text": "={{ $json.text }}",
+        "method": "POST",
+        "url": "={{ $env.TEAMS_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
         "options": {
-          "appendAttribution": false
+          "timeout": 30000
         }
       }
     }
@@ -58,18 +53,18 @@
       "main": [
         [
           {
-            "node": "Mail vorbereiten",
+            "node": "Meldung vorbereiten",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Mail vorbereiten": {
+    "Meldung vorbereiten": {
       "main": [
         [
           {
-            "node": "Mail senden",
+            "node": "An Teams senden",
             "type": "main",
             "index": 0
           }

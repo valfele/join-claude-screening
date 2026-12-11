@@ -1,7 +1,7 @@
 // Builds the workflows and creates/updates them in the local n8n (by name), filling in credential ids by name:
-// 1. "JOIN KI-Screening – Fehlermeldung" (error workflow, emails when a run fails as a whole)
+// 1. "JOIN KI-Screening – Fehlermeldung" (error workflow, Teams message when a run fails as a whole)
 // 2. "JOIN KI-Screening" (the screening; its error workflow is set to 1.)
-// Nodes whose credential does not exist yet (e.g. "SMTP Fehlermeldung" before Valentin created it) are deployed
+// Nodes whose credential does not exist yet are deployed
 // without it. Activation state is not changed here (see --activate / --deactivate).
 // Usage: npm run deploy [-- --activate | --deactivate]
 import fs from 'node:fs';
@@ -43,7 +43,7 @@ fs.writeFileSync(path.join(ROOT, 'workflow', 'screening.json'), JSON.stringify(w
 let errResult = await deploy(errWf);
 if (!errResult.active && !missing.size) errResult = await n8n('POST', `/workflows/${errResult.id}/activate`);
 if (errResult.active) wf.settings = { ...wf.settings, errorWorkflow: errResult.id };
-else console.log('Error workflow not published yet (SMTP credential missing) – screening deployed without it.');
+else console.log('Error workflow not published yet (missing credential) – screening deployed without it.');
 let result = await deploy(wf);
 
 if (process.argv.includes('--activate') && !result.active) result = await n8n('POST', `/workflows/${result.id}/activate`);

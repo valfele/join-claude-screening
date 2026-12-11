@@ -228,7 +228,7 @@ The workflow must be safe to re-run at any time: no application is assessed twic
 - **Re-assessment:** only on demand (e.g. after a scorecard change) via a manual-trigger sub-workflow that takes a job id; the new note says "Neubewertung".
 - **Retries:** JOIN and Anthropic calls retry 3x with exponential backoff on 429/5xx; respect `Retry-After`. Invalid JSON from Claude → one retry, then `KI <label>: manual review`.
 - **Rate limits:** process applications sequentially (batch size 1) or with a small concurrency (max. 3); check JOIN's documented rate limits.
-- **Error alerting:** email to `ALERT_EMAIL` (Valentin) via the n8n SMTP credential "SMTP Fehlermeldung" (application id + step, no personal data): one email per run listing applications that ended with status `error`, plus an n8n error workflow "JOIN KI-Screening – Fehlermeldung" when a run fails as a whole.
+- **Error alerting:** Teams message to a channel via a Teams "Workflows" webhook (`TEAMS_WEBHOOK_URL` in `.env`, treated like a secret), application id + step, no personal data: one message per run listing applications that ended with status `error`, plus an n8n error workflow "JOIN KI-Screening – Fehlermeldung" when a run fails as a whole. Errors are also always kept in the processing log (status `error`, step, message) and failed runs under n8n *Executions* (14 days).
 - **Logging:** n8n execution data for this workflow must not be kept longer than 14 days (set "save execution data" accordingly), because executions contain CV text.
 - **Cost:** one assessment is roughly a few thousand input tokens and < 1,000 output tokens, i.e. a few cents per application with a Sonnet-class model; set a monthly spend limit in the Anthropic console.
 
@@ -281,7 +281,7 @@ The build is accepted when all criteria pass on a test job in JOIN with dummy CV
 - [x] Exact endpoints for attachment download, screening answers and tags, and JOIN rate limits → `docs/join-api-notes.md` (tags only via v2)
 - [x] Does JOIN offer webhooks for new applications? → No; polling.
 - [ ] Where does n8n store the processing log and scorecards: Data table or Postgres? (developer + IT)
-- [x] Alert channel: email or Teams? (Valentin) → email to Valentin
+- [x] Alert channel: email or Teams? (Valentin) → Teams channel (webhook), 2026-12-11
 - [ ] Which Claude model id and spend limit? (IT) – proposal: `claude-sonnet-5-5`, used in the test runs
 - [x] Cover letter: provided as separate document `COVER_LETTER` → extracted, anonymised and sent like the CV (Valentin, 2026-12-11).
 

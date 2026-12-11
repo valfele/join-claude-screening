@@ -217,7 +217,7 @@
     },
     {
       "id": "n11",
-      "name": "Fehler-Mail vorbereiten",
+      "name": "Fehlermeldung vorbereiten",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
@@ -226,32 +226,27 @@
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "// Node \"Fehler-Mail vorbereiten\": one email per run if applications ended with status \"error\".\n// Only application ids, job ids, step and a short technical message – no names, no CV text.\n// No email if ALERT_EMAIL is not set.\nconst s = $json;\nconst to = String($env.ALERT_EMAIL || '').trim();\nif (!to || !s.errors || !s.errors.length) return [];\nconst lines = s.errors.map((e) => `- Bewerbung ${e.applicationId} (Stelle ${e.jobId}), Schritt ${e.step}: ${e.errorMessage}`);\nreturn [\n  {\n    json: {\n      to,\n      from: String($env.ALERT_FROM || '').trim() || to,\n      subject: `KI-Screening: ${s.errors.length} Fehler im Lauf`,\n      text: [\n        `Im letzten Lauf des KI-Screenings sind ${s.errors.length} Bewerbung(en) mit Fehler beendet worden.`,\n        'In JOIN wurde für diese Bewerbungen nichts geschrieben. Der nächste Lauf versucht es erneut (max. 3 Versuche).',\n        '',\n        ...lines,\n        '',\n        'Details: n8n → Overview → Data tables → \"KI-Screening Protokoll\".',\n      ].join('\\n'),\n    },\n  },\n];\n"
+        "jsCode": "// Node \"Fehlermeldung vorbereiten\": one Teams message per run if applications ended with status \"error\".\n// Only application ids, job ids, step and a short technical message – no names, no CV text.\n// No message if TEAMS_WEBHOOK_URL is not set.\n// ---- src/teams.js (generated, edit the file in the repo) ----\n// Teams message for error alerts (Teams \"Workflows\" webhook: post to a channel). Pure function,\n// copied into the n8n Code nodes. Content: ids, step, technical message – no personal data.\nfunction teamsPayload(title, lines) {\n  return {\n    type: 'message',\n    attachments: [\n      {\n        contentType: 'application/vnd.microsoft.card.adaptive',\n        contentUrl: null,\n        content: {\n          $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',\n          type: 'AdaptiveCard',\n          version: '1.4',\n          body: [\n            { type: 'TextBlock', text: title, weight: 'Bolder', size: 'Medium', wrap: true },\n            ...lines.map((l) => ({ type: 'TextBlock', text: l, wrap: true, spacing: 'Small' })),\n          ],\n        },\n      },\n    ],\n  };\n}\n\nif (typeof module !== 'undefined' && module.exports) module.exports = { teamsPayload };\n// ---- end src/teams.js ----\nconst s = $json;\nif (!String($env.TEAMS_WEBHOOK_URL || '').trim() || !s.errors || !s.errors.length) return [];\nconst lines = s.errors.map((e) => `- Bewerbung ${e.applicationId} (Stelle ${e.jobId}), Schritt ${e.step}: ${e.errorMessage}`);\nreturn [\n  {\n    json: {\n      payload: teamsPayload(`KI-Screening: ${s.errors.length} Fehler im Lauf`, [\n        'In JOIN wurde für diese Bewerbungen nichts geschrieben. Der nächste Lauf versucht es erneut (max. 3 Versuche).',\n        ...lines,\n        'Details: n8n → Overview → Data tables → \"KI-Screening Protokoll\".',\n      ]),\n    },\n  },\n];\n"
       }
     },
     {
       "id": "n12",
-      "name": "Fehler-Mail senden",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
+      "name": "Fehlermeldung an Teams",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         2160,
         -120
       ],
       "onError": "continueRegularOutput",
-      "credentials": {
-        "smtp": {
-          "name": "SMTP Fehlermeldung"
-        }
-      },
       "parameters": {
-        "fromEmail": "={{ $json.from }}",
-        "toEmail": "={{ $json.to }}",
-        "subject": "={{ $json.subject }}",
-        "emailFormat": "text",
-        "text": "={{ $json.text }}",
+        "method": "POST",
+        "url": "={{ $env.TEAMS_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
         "options": {
-          "appendAttribution": false
+          "timeout": 30000
         }
       }
     },
@@ -744,18 +739,18 @@
       "main": [
         [
           {
-            "node": "Fehler-Mail vorbereiten",
+            "node": "Fehlermeldung vorbereiten",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Fehler-Mail vorbereiten": {
+    "Fehlermeldung vorbereiten": {
       "main": [
         [
           {
-            "node": "Fehler-Mail senden",
+            "node": "Fehlermeldung an Teams",
             "type": "main",
             "index": 0
           }

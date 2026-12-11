@@ -41,7 +41,7 @@ test('credentials are referenced by name only, no secrets in the workflow', () =
     const env = Object.fromEntries(
       fs.readFileSync(path.join(ROOT, '.env'), 'utf8').split(/\r?\n/).map((l) => l.split('=')).filter((p) => p.length >= 2),
     );
-    for (const key of ['JOIN_API_TOKEN', 'ANTHROPIC_API_KEY', 'N8N_API_KEY', 'ALERT_EMAIL']) {
+    for (const key of ['JOIN_API_TOKEN', 'ANTHROPIC_API_KEY', 'N8N_API_KEY', 'TEAMS_WEBHOOK_URL']) {
       const v = (env[key] || '').trim();
       if (v.length > 8) assert.ok(!json.includes(v), `${key} value found in workflow`);
     }
@@ -61,7 +61,8 @@ test('JOIN calls: only reads, plus POST candidate note and PUT v2 tags – nothi
     assert.doesNotMatch(all, forbidden);
   }
   // the JOIN token never goes to the document storage: downloads happen without credentials
-  for (const n of http) assert.match(n.parameters.url, /api\.join\.com|api\.anthropic\.com/, n.name);
+  // (the only other HTTP call is the Teams alert, URL from .env, no credentials)
+  for (const n of http) assert.match(n.parameters.url, /api\.join\.com|api\.anthropic\.com|^=\{\{ \$env\.TEAMS_WEBHOOK_URL \}\}$/, n.name);
 });
 
 test('write-back is guarded: WRITE_BACK, live mode and job allowlist', () => {
@@ -94,16 +95,26 @@ test('schedule: every 2nd full hour 08–16, Mon–Fri, Berlin time; manual star
   assert.ok(wf.nodes.some((n) => n.type === 'n8n-nodes-base.manualTrigger'));
 });
 
-test('error emails: recipient only from .env, email failure does not break the run, no personal data', () => {
-  for (const n of [...wf.nodes, ...errWf.nodes].filter((x) => x.type === 'n8n-nodes-base.emailSend')) {
-    assert.equal(n.parameters.toEmail, '={{ $json.to }}', n.name);
+test('error alerts: Teams URL only from .env, failure does not break the run, no personal data', () => {
+  const nodes = [...wf.nodes, ...errWf.nodes].filter((x) => x.type === 'n8n-nodes-base.httpRequest' && !/join\.com|anthropic\.com/.test(x.parameters.url));
+  assert.equal(nodes.length, 2);
+  for (const n of nodes) {
+    assert.equal(n.parameters.url, '={{ $env.TEAMS_WEBHOOK_URL }}', n.name);
     assert.equal(n.onError, 'continueRegularOutput', n.name);
-    assert.deepEqual(n.credentials, { smtp: { name: 'SMTP Fehlermeldung' } }, n.name);
+    assert.equal(n.credentials, undefined, n.name);
   }
-  assert.deepEqual(wf.connections['Fehler-Mail vorbereiten'].main[0].map((t) => t.node), ['Fehler-Mail senden']);
+  assert.deepEqual(wf.connections['Fehlermeldung vorbereiten'].main[0].map((t) => t.node), ['Fehlermeldung an Teams']);
   assert.ok(errWf.nodes.some((n) => n.type === 'n8n-nodes-base.errorTrigger'));
-  const alert = wf.nodes.find((n) => n.name === 'Fehler-Mail vorbereiten').parameters.jsCode;
+  const alert = wf.nodes.find((n) => n.name === 'Fehlermeldung vorbereiten').parameters.jsCode;
   assert.doesNotMatch(alert, /firstName|lastName|candidate\.email|cvText|noteText/);
+});
+
+test('Teams payload is an adaptive card message', () => {
+  const { teamsPayload } = require('../src/teams');
+  const p = teamsPayload('T', ['a', 'b']);
+  assert.equal(p.type, 'message');
+  assert.equal(p.attachments[0].contentType, 'application/vnd.microsoft.card.adaptive');
+  assert.deepEqual(p.attachments[0].content.body.map((b) => b.text), ['T', 'a', 'b']);
 });
 
 test('application without CV is skipped: no note, no tag (status "skipped")', () => {

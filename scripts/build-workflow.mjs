@@ -14,7 +14,6 @@ const JOIN_VERSION = '2026-11-17';
 const CRED_JOIN_V3 = { httpHeaderAuth: { name: 'JOIN API v3' } };
 const CRED_JOIN_V2 = { httpHeaderAuth: { name: 'JOIN API v2 (Tags)' } };
 const CRED_ANTHROPIC = { httpHeaderAuth: { name: 'Anthropic API' } };
-const CRED_SMTP = { smtp: { name: 'SMTP Fehlermeldung' } };
 export const ERROR_WORKFLOW_NAME = 'JOIN KI-Screening – Fehlermeldung';
 
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n?/g, '\n');
@@ -85,24 +84,23 @@ function switchNode(name, position, expression, numberOutputs = 2) {
 
 const logTable = { __rl: true, mode: 'name', value: LOG_TABLE };
 
-// Email via SMTP (credential "SMTP Fehlermeldung", created by Valentin in the n8n UI). Recipient from .env (ALERT_EMAIL).
-// A failing email must not break the run -> continue on error.
-function emailNode(name, position) {
+// Teams message via the "Workflows" webhook URL from .env (TEAMS_WEBHOOK_URL, never in the workflow JSON).
+// A failing message must not break the run -> continue on error.
+function teamsNode(name, position) {
   return {
     id: nid(),
     name,
-    type: 'n8n-nodes-base.emailSend',
-    typeVersion: 2.1,
+    type: 'n8n-nodes-base.httpRequest',
+    typeVersion: 4.2,
     position,
     onError: 'continueRegularOutput',
-    credentials: structuredClone(CRED_SMTP),
     parameters: {
-      fromEmail: '={{ $json.from }}',
-      toEmail: '={{ $json.to }}',
-      subject: '={{ $json.subject }}',
-      emailFormat: 'text',
-      text: '={{ $json.text }}',
-      options: { appendAttribution: false },
+      method: 'POST',
+      url: '={{ $env.TEAMS_WEBHOOK_URL }}',
+      sendBody: true,
+      specifyBody: 'json',
+      jsonBody: '={{ JSON.stringify($json.payload) }}',
+      options: { timeout: 30000 },
     },
   };
 }
@@ -114,12 +112,12 @@ export function buildErrorWorkflow() {
     name: ERROR_WORKFLOW_NAME,
     nodes: [
       { id: nid(), name: 'Bei Fehler', type: 'n8n-nodes-base.errorTrigger', typeVersion: 1, position: [0, 0], parameters: {} },
-      code('Mail vorbereiten', 'error-alert.js', [240, 0], 'runOnceForAllItems'),
-      emailNode('Mail senden', [480, 0]),
+      code('Meldung vorbereiten', 'error-alert.js', [240, 0], 'runOnceForAllItems'),
+      teamsNode('An Teams senden', [480, 0]),
     ],
     connections: {
-      'Bei Fehler': { main: [[{ node: 'Mail vorbereiten', type: 'main', index: 0 }]] },
-      'Mail vorbereiten': { main: [[{ node: 'Mail senden', type: 'main', index: 0 }]] },
+      'Bei Fehler': { main: [[{ node: 'Meldung vorbereiten', type: 'main', index: 0 }]] },
+      'Meldung vorbereiten': { main: [[{ node: 'An Teams senden', type: 'main', index: 0 }]] },
     },
     settings: { executionOrder: 'v1', timezone: 'Europe/Berlin' },
   };
@@ -201,8 +199,8 @@ export function buildWorkflow() {
       parameters: { batchSize: 1, options: {} },
     },
     code('Lauf-Zusammenfassung', 'summary.js', [1680, -120], 'runOnceForAllItems'),
-    code('Fehler-Mail vorbereiten', 'alert.js', [1920, -120], 'runOnceForAllItems'),
-    emailNode('Fehler-Mail senden', [2160, -120]),
+    code('Fehlermeldung vorbereiten', 'alert.js', [1920, -120], 'runOnceForAllItems'),
+    teamsNode('Fehlermeldung an Teams', [2160, -120]),
     joinV3('JOIN: Bewerbung laden', [1680, 200], '=https://api.join.com/v3/applications/{{ $json.applicationId }}', { onError: 'continueErrorOutput' }),
     code('Fehler beim Laden', 'load-error.js', [1920, 420]),
     code('Dokumente laden', 'documents.js', [1920, 200], 'runOnceForAllItems'),
@@ -310,8 +308,8 @@ export function buildWorkflow() {
     'Protokoll lesen': { main: [[to('Neue Bewerbungen filtern')]] },
     'Neue Bewerbungen filtern': { main: [[to('Einzeln verarbeiten')]] },
     'Einzeln verarbeiten': { main: [[to('Lauf-Zusammenfassung')], [to('JOIN: Bewerbung laden')]] },
-    'Lauf-Zusammenfassung': { main: [[to('Fehler-Mail vorbereiten')]] },
-    'Fehler-Mail vorbereiten': { main: [[to('Fehler-Mail senden')]] },
+    'Lauf-Zusammenfassung': { main: [[to('Fehlermeldung vorbereiten')]] },
+    'Fehlermeldung vorbereiten': { main: [[to('Fehlermeldung an Teams')]] },
     'JOIN: Bewerbung laden': { main: [[to('Dokumente laden')], [to('Fehler beim Laden')]] },
     'Fehler beim Laden': { main: [[to('Protokoll-Zeile')]] },
     'Dokumente laden': { main: [[to('PDF-Text auslesen')]] },
