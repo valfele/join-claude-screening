@@ -5,7 +5,7 @@ fit: borderline
 format: docx
 firstName: Tobias
 lastName: Brandner
-email: t.brandner@example.de
+email: t.brandner@web.example.com
 phone: 030 23125678
 city: Leipzig
 mustRemove: Brandner | www.xing.com/profile/Tobias_Brandner | Alter: 31 | 31 Jahre alt | Karl-Liebknecht-Str. 103 | 04275
@@ -13,7 +13,7 @@ mustKeep: Leipzig | Mitteldeutsche Medien GmbH | Partnermanager
 ---
 TOBIAS BRANDNER
 Karl-Liebknecht-Str. 103 · 04275 Leipzig
-Tel. 030.23125.678 · t.brandner@example.de
+Tel. 030.23125.678 · t.brandner@web.example.com
 www.xing.com/profile/Tobias_Brandner
 
 Alter: 31

@@ -5,7 +5,7 @@ fit: misfit
 format: docx
 firstName: Grace
 lastName: Whitfield
-email: grace.whitfield@example.co.uk
+email: grace.whitfield@school.example.org
 phone: +44 20 7946 0871
 city: London
 mustRemove: Whitfield | 14 Kingsway Road | WC2B 6XF | 22/09/1979 | Age: 47 | single | British
@@ -13,7 +13,7 @@ mustKeep: London | Elmhurst Academy | Teacher of Geography
 ---
 GRACE WHITFIELD
 14 Kingsway Road, London WC2B 6XF, United Kingdom
-Tel: 020 7946 0871 · Email: grace.whitfield@example.co.uk
+Tel: 020 7946 0871 · Email: grace.whitfield@school.example.org
 
 Personal details
 Born: 22/09/1979

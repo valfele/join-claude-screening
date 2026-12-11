@@ -5,10 +5,10 @@ fit: misfit
 format: pdf
 firstName: Felix
 lastName: Wendling
-email: felix@wendling.example.dev
+email: felix@wendling.example.com
 phone: 069 90009312
 city: Nürnberg
-mustRemove: Wendling | github.com/fwendling | https://wendling.example.dev | Pirckheimerstraße 5 | 90408
+mustRemove: Wendling | github.com/fwendling | https://wendling.example.com | Pirckheimerstraße 5 | 90408
 mustKeep: Nürnberg | Frankenwerk IT GmbH | Backend-Entwickler
 ---
 Felix Wendling – Backend-Entwickler
@@ -17,8 +17,8 @@ Kontakt
 Pirckheimerstraße 5
 90408 Nürnberg
 Handy: +49 (0) 69 90009-312
-felix@wendling.example.dev
-Web: https://wendling.example.dev
+felix@wendling.example.com
+Web: https://wendling.example.com
 Code: github.com/fwendling
 
 Erfahrung

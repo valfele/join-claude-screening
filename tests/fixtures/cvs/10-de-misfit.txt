@@ -5,7 +5,7 @@ fit: misfit
 format: pdf
 firstName: Paul
 lastName: Lindner
-email: paul.lindner92@example.de
+email: paul.lindner92@mail.example.net
 phone: +49 40 66969333
 city: Dresden
 mustRemove: Lindner | paul.lindner92 | 05.11.1992 | Görlitz | Königsbrücker Straße 40 | 01099 | ledig
@@ -13,7 +13,7 @@ mustKeep: Dresden | Elbterrassen Gastro GmbH | Restaurantleiter
 ---
 Paul Lindner
 Königsbrücker Straße 40 | 01099 Dresden
-Mobil: +49 (0)40 66969 333 | E-Mail: paul.lindner92@example.de
+Mobil: +49 (0)40 66969 333 | E-Mail: paul.lindner92@mail.example.net
 geb. 05.11.1992 in Görlitz, ledig
 
 Berufserfahrung
