@@ -72,4 +72,4 @@ Only the non-secret settings (`ANTHROPIC_MODEL`, `JOIN_JOB_IDS`, `WRITE_BACK`, `
 - n8n telemetry, version check and personalisation are off.
 - Successful executions are not stored; failed ones are deleted after 14 days (`EXECUTIONS_DATA_MAX_AGE=336`) – executions can contain CV text.
 - n8n listens on `127.0.0.1` only.
-- `data/` (local logs) and `.env` are gitignored. **Note:** this folder lies in Nextcloud, so `.env` and `data/` are synced to Nextcloud too.
+- `data/` (local logs) and `.env` are gitignored. Keep the repo outside synced folders (Nextcloud, OneDrive), e.g. in `C:\dev\join-claude-screening`, so secrets and logs stay on this computer.
