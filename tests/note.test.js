@@ -30,7 +30,7 @@ test('note matches the format from the spec', () => {
 
   const expected = [
     'KI-Vorabeinschätzung (screening-v1, claude-sonnet-test, 11.12.2026)',
-    'Stelle: Senior Sales Manager (m/w/d) – Testjob',
+    'Stelle: Test Sales Manager (m/w/d)',
     'Empfehlung: Unsicher · Score: 78/100',
     'Zusammenfassung: Langjährige Erfahrung im B2B-SaaS-Vertrieb. Keine Angabe zu Deutschkenntnissen auf C1-Niveau.',
     '',
@@ -65,7 +65,7 @@ test('manual review note', () => {
     note,
     [
       'KI-Vorabeinschätzung (screening-v1, claude-sonnet-test, 11.12.2026)',
-      'Stelle: Senior Sales Manager (m/w/d) – Testjob',
+      'Stelle: Test Sales Manager (m/w/d)',
       'Empfehlung: keine – bitte manuell prüfen',
       'Grund: Aus dem Lebenslauf ließ sich kein Text auslesen (z. B. eingescannte PDF oder Bild).',
       '',

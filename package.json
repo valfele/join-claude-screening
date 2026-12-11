@@ -9,6 +9,10 @@
   "scripts": {
     "test": "node --test",
     "check:n8n": "node scripts/check-n8n.mjs",
-    "fixtures": "node scripts/make-fixture-files.mjs"
+    "fixtures": "node scripts/make-fixture-files.mjs",
+    "build": "node scripts/build-workflow.mjs",
+    "deploy": "node scripts/deploy-workflow.mjs",
+    "setup:n8n": "node scripts/setup-n8n.mjs",
+    "screening": "node scripts/run-screening.mjs"
   }
 }

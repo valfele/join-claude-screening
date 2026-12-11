@@ -11,8 +11,8 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
 | --- | --- | --- |
 | 1 | Setup (Docker, n8n, API access) | done |
 | 2 | Anonymisation, score, note + tests | done |
-| 3 | JOIN API check ([findings](docs/join-api-notes.md)) | done, decisions open |
-| 4 | Workflow dry run (test job, `WRITE_BACK=false`) | – |
+| 3 | JOIN API check ([findings](docs/join-api-notes.md)) | done |
+| 4 | Workflow dry run (test job, `WRITE_BACK=false`) | built; test mode run green, live Claude run waits for API key |
 | 5 | Write-back on test job | – |
 | 6 | Live jobs (only after explicit OK + DPA) | – |
 | 7 | Handover to company n8n | – |
@@ -63,6 +63,29 @@ npm test
 
 **Known limits of the anonymisation** (accepted residual risk, see spec): names are only caught if JOIN knows them (e.g. a reference person's name stays); unusual address formats (outside DE/UK, PO boxes) may slip through; personal websites without `www.`/`https://` and without a path are not detected; a common word that equals the candidate's name (e.g. "Koch") is also replaced.
 
+## Workflow (phase 4)
+
+The n8n workflow **"JOIN KI-Screening"** is generated from the repo – do not edit it in the n8n UI (changes would be overwritten):
+
+| Source | Becomes |
+| --- | --- |
+| [workflow/nodes/*.js](workflow/nodes/) | the Code nodes; `// @include src/x.js` pulls in the tested logic |
+| [src/](src/) | anonymise, score, note, prompt (Claude request), docx (DOCX text), mock (test mode) |
+| [scorecards/](scorecards/) | inlined into node "Konfiguration", keyed by JOIN job id |
+| [scripts/build-workflow.mjs](scripts/build-workflow.mjs) | node layout + connections → [workflow/screening.json](workflow/screening.json) |
+
+Flow: list applications of the allowed jobs → skip those already in the processing log → per application: load, download CV + cover letter (pre-signed URL, no token), PDF text via *Extract from File* / DOCX in code → anonymise → Claude (or test mode) → validate, score, note, tags → write to JOIN only if `WRITE_BACK=true` **and** `CLAUDE_MODE=live` → processing log.
+
+```powershell
+npm run setup:n8n   # once: credentials (from .env, domain-restricted) + data table "KI-Screening Protokoll"
+npm run deploy      # build + create/update the workflow in n8n (stays inactive)
+npm run screening   # one manual run; prints ids/status/score, report with note texts in data/
+```
+
+- **Test mode** (`CLAUDE_MODE=mock`): a keyword match replaces Claude, nothing leaves n8n, results are marked "TESTMODUS" and are never written to JOIN. Lets the whole chain run without an Anthropic key.
+- **Processing log:** n8n → *Overview* → *Data tables* → "KI-Screening Protokoll". One row per application (status, recommendation, score, model, prompt version, input hash, tokens, note text). No CV text, no names. To re-run an application, delete its row there.
+- **Schedule:** every 15 min, Mon–Fri 07:00–19:45 – only once the workflow is activated (not before phase 5/6).
+
 ## Everyday commands
 
 ```powershell
@@ -83,6 +106,9 @@ docker compose logs -f n8n  # logs
 | `JOIN_JOB_IDS` | Comma-separated JOIN job ids the workflow may touch (allowlist) |
 | `WRITE_BACK` | `false` = results only in local log; `true` = note + tag in JOIN |
 | `PROMPT_VERSION` | e.g. `screening-v1` |
+| `CLAUDE_MODE` | `mock` = test mode without Claude (default), `live` = real Claude call |
+| `SCREENING_START_DATE` | optional: only applications created on/after this date (e.g. `2026-12-01`) |
+| `MAX_PER_RUN` | optional cost guard, default 25 applications per run |
 | `N8N_VERSION` | optional n8n image tag (default pinned in compose: `3.5.6`) |
 
 Only the non-secret settings (`ANTHROPIC_MODEL`, `JOIN_JOB_IDS`, `WRITE_BACK`, `PROMPT_VERSION`) are passed into the n8n container. API keys live in n8n credentials only.

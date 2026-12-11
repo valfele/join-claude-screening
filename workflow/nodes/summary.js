@@ -1,0 +1,16 @@
+// Node "Lauf-Zusammenfassung": counts per status and Claude usage of this run (no personal data).
+const rows = $input.all().map((i) => i.json);
+const byStatus = {};
+for (const r of rows) byStatus[r.status] = (byStatus[r.status] || 0) + 1;
+const live = rows.filter((r) => r.mode === 'live');
+return [
+  {
+    json: {
+      processed: rows.length,
+      byStatus,
+      claudeCalls: live.filter((r) => Number(r.tokensIn) > 0).length,
+      tokensIn: live.reduce((s, r) => s + Number(r.tokensIn || 0), 0),
+      tokensOut: live.reduce((s, r) => s + Number(r.tokensOut || 0), 0),
+    },
+  },
+];

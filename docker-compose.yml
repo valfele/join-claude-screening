@@ -23,12 +23,20 @@ services:
       - EXECUTIONS_DATA_MAX_AGE=336
       # Public REST API (used by Claude Code to manage workflows)
       - N8N_PUBLIC_API_DISABLED=false
+      # Code nodes: may read the settings below ($env) and use these modules
+      # (hash, unzip DOCX, read PDF). No secrets are in the container env.
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto,zlib
+      - NODE_FUNCTION_ALLOW_EXTERNAL=pdf-parse
       # Non-secret workflow settings from .env (secrets are NOT passed in here;
       # API keys live only in n8n credentials).
       - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-}
       - JOIN_JOB_IDS=${JOIN_JOB_IDS:-}
       - WRITE_BACK=${WRITE_BACK:-false}
       - PROMPT_VERSION=${PROMPT_VERSION:-screening-v1}
+      - CLAUDE_MODE=${CLAUDE_MODE:-mock}
+      - SCREENING_START_DATE=${SCREENING_START_DATE:-}
+      - MAX_PER_RUN=${MAX_PER_RUN:-25}
     volumes:
       - n8n_data:/home/node/.n8n
 
