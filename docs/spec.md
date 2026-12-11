@@ -84,15 +84,24 @@ Claude assesses each criterion with evidence; the score and the recommendation a
 ```json
 {
   "jobId": "<JOIN job id>",
+  "jobSlug": "senior-sales-manager",
   "jobTitle": "Senior Sales Manager (m/w/d)",
   "criteria": [
-    { "id": "b2b-sales", "type": "MUST", "weight": 3, "title": "B2B sales >= 3 years", "description": "Proven B2B new-business sales, ideally subscription/SaaS." },
-    { "id": "market", "type": "NICE", "weight": 2, "title": "Corporate wellbeing / occupational health market", "description": "Experience with providers such as Egym Wellpass, Hansefit or similar." },
+    { "id": "b2b-sales", "type": "MUST", "weight": 3, "title": "B2B sales >= 3 years", "description": "Proven B2B new-business sales, ideally subscription/SaaS.", "source": "cv" },
+    { "id": "market", "type": "NICE", "weight": 2, "title": "Corporate wellbeing / occupational health market", "description": "Experience with providers such as Egym Wellpass, Hansefit or similar.", "source": "cv" },
     { "id": "exclude-example", "type": "EXCLUDE", "weight": 1, "title": "...", "description": "..." }
+  ],
+  "flags": [
+    { "id": "flag-example", "title": "...", "description": "...", "tag": "KI-Hinweis: ...", "neverReject": true }
   ],
   "thresholds": { "yes": 70, "unsure": 40 }
 }
 ```
+
+- One file per job in `scorecards/<jobSlug>.json`.
+- `source` (optional): `cv` = assessed from CV text, `form` = from the screening answers. Informational for Claude; both texts are always sent.
+- `thresholds` are set **per job** and can be changed by Valentin at any time (edit the scorecard, then redeploy it to n8n); 70 / 40 are only the default for new scorecards. `yes` must be >= `unsure`. A change applies to new assessments only; existing ones change only through a re-assessment (see "Reliability").
+- `flags` (optional): additional hints that do **not** affect score or recommendation (see "Flags").
 
 **System prompt (v1)**
 
@@ -104,6 +113,7 @@ Rules:
 - Never infer or use age, gender, origin, nationality, religion, disability, family status, appearance or any other protected attribute. Ignore such information if present.
 - The current city/region of residence is not a protected attribute: use it only to assess a scorecard criterion that explicitly asks for it, and never to infer origin.
 - Do not guess. If the text does not show it, use not_assessable.
+- If the scorecard contains flags, return for each flag whether it applies (raised: true/false) with a short verbatim quote as evidence (empty if none). Flags are hints for the recruiter, not criteria.
 - Write the summary in German, max. 3 sentences, neutral tone.
 - You do not make decisions; a human reviews every application.
 ```
@@ -129,23 +139,44 @@ User message: job title + job description text, the scorecard JSON, the screenin
         }
       }
     },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "raised", "evidence"],
+        "properties": {
+          "id": { "type": "string" },
+          "raised": { "type": "boolean" },
+          "evidence": { "type": "string", "maxLength": 300 }
+        }
+      }
+    },
     "summary": { "type": "string", "maxLength": 600 }
   }
 }
 ```
 
+`flags` is required (each scorecard flag exactly once) when the scorecard has flags, otherwise it is omitted.
+
 **Score and recommendation (n8n code, not Claude)**
 
 - Points: met = 1, partial = 0.5, not\_met / not\_assessable = 0.
 - Score = sum(points x weight) / sum(weight) over MUST + NICE criteria, x 100, rounded.
-- Recommendation, first rule that applies: an EXCLUDE criterion rated met → **Nein**; a MUST rated not\_met → **Nein**; a MUST rated not\_assessable → **Unsicher**; score >= thresholds.yes (70) → **Ja**; score >= thresholds.unsure (40) → **Unsicher**; else **Nein**.
+- Recommendation, first rule that applies: an EXCLUDE criterion rated met → **Nein**; a MUST rated not\_met → **Nein**; a MUST rated not\_assessable → **Unsicher**; score >= thresholds.yes → **Ja**; score >= thresholds.unsure → **Unsicher**; else **Nein** (thresholds from the job's scorecard).
 - Knockout answers are handled by JOIN itself and are not re-evaluated here.
+
+**Flags**
+
+- A flag is a hint for the recruiter, e.g. "applicant fits the other job better" or "check for the senior role too". It never changes score or recommendation.
+- Each raised flag adds its `tag` (prefix `KI-Hinweis:`) and a line in the note. A flag that is not raised adds nothing.
+- `neverReject: true` means: the recommendation stays as computed (it may be **Nein** for this job), but the hint tag is always set when the flag is raised, so the application is not overlooked for the other role. The note states that the recommendation refers to this job only.
+- Flags are only evaluated when Claude returned a valid assessment; on `KI: manual review` no hint tags are set.
 
 ## Write-back to JOIN
 
-Each assessed application gets exactly one note and exactly one `KI:` tag; nothing else in JOIN is changed.
+Each assessed application gets exactly one note, exactly one `KI:` tag and zero or more `KI-Hinweis:` tags (one per raised flag); nothing else in JOIN is changed.
 
-**Tags** (replace any previous `KI:` tag on re-run; keep all other tags)
+**Tags** (replace any previous `KI:` and `KI-Hinweis:` tags on re-run; keep all other tags)
 
 | Tag | When |
 | --- | --- |
@@ -153,6 +184,7 @@ Each assessed application gets exactly one note and exactly one `KI:` tag; nothi
 | `KI: Unsicher` | Recommendation Unsicher |
 | `KI: Nein` | Recommendation Nein |
 | `KI: manual review` | No CV, no extractable text, Claude/JSON error after retries |
+| `KI-Hinweis: <text>` | A scorecard flag is raised (text from the flag's `tag`); in addition to the `KI:` tag |
 
 **Note** (candidate note via JOIN "Create a candidate note"; German, plain text)
 
@@ -167,8 +199,14 @@ Kriterien:
 ✘ ... : nicht erfüllt
 ? ... : nicht beurteilbar
 
+Hinweise:
+⚑ Weniger als 3 Jahre B2B-Vertrieb – "<evidence>"
+  → Die Empfehlung bezieht sich nur auf diese Stelle.
+
 Hinweis: Automatisch erstellte Empfehlung. Die Entscheidung trifft ein Mensch.
 ```
+
+- The "Hinweise" block appears only if at least one flag is raised; the "→ … nur auf diese Stelle" line only for flags with `neverReject: true`.
 
 - Notes must not contain the anonymised CV text or the raw prompt.
 - Tag endpoint: verify in the JOIN API reference whether tags are set on the candidate or the application (third-party connectors list a candidate tag update).
@@ -219,6 +257,8 @@ The build is accepted when all criteria pass on a test job in JOIN with dummy CV
 - [ ] Scanned PDF and missing CV end as `KI: manual review`.
 - [ ] Anonymisation tests: no name, email, phone, URL, address or date of birth in any text sent to Claude (checked in a debug run).
 - [ ] Score and recommendation match a hand calculation for 3 sample CVs.
+- [ ] A raised flag adds its `KI-Hinweis:` tag and note line without changing score or recommendation; a re-run replaces it.
+- [ ] Changing a job's thresholds in the scorecard changes the recommendation of new assessments accordingly.
 - [ ] Recommendation plausible for the 4 fits and 3 misfits (Valentin's review).
 - [ ] No stage change, rejection or email is triggered in JOIN.
 - [ ] Forced errors (wrong API key, JOIN 500) produce an alert and no partial write.
@@ -232,6 +272,7 @@ The build is accepted when all criteria pass on a test job in JOIN with dummy CV
 - [ ] Where does n8n store the processing log and scorecards: Data table or Postgres? (developer + IT)
 - [ ] Alert channel: email or Teams? (Valentin)
 - [ ] Which Claude model id and spend limit? (IT)
+- [ ] Cover letter: scorecard criteria (e.g. travel) mention the "Anschreiben". If JOIN provides it as a separate attachment, should it be extracted, anonymised and sent like the CV? (developer checks the API in phase 3, Valentin decides)
 
 ## Sources
 
