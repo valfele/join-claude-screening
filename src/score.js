@@ -30,6 +30,19 @@ function validateScorecard(scorecard) {
   if (!scorecard.criteria.some((c) => c.type === 'MUST' || c.type === 'NICE')) {
     errors.push('at least one MUST or NICE criterion required');
   }
+  if (scorecard.flags !== undefined) {
+    if (!Array.isArray(scorecard.flags)) errors.push('flags must be an array');
+    else {
+      const flagIds = new Set();
+      for (const f of scorecard.flags) {
+        if (!f.id) errors.push('flag without id');
+        if (flagIds.has(f.id) || ids.has(f.id)) errors.push(`duplicate id: ${f.id}`);
+        flagIds.add(f.id);
+        if (!f.title) errors.push(`flag ${f.id}: title missing`);
+        if (!/^KI-Hinweis:\s*\S/.test(f.tag || '')) errors.push(`flag ${f.id}: tag must start with "KI-Hinweis:"`);
+      }
+    }
+  }
   const t = scorecard.thresholds || {};
   if (!(typeof t.yes === 'number' && typeof t.unsure === 'number' && t.yes >= t.unsure)) {
     errors.push('thresholds.yes and thresholds.unsure must be numbers with yes >= unsure');
@@ -66,7 +79,46 @@ function validateAssessment(assessment, scorecard) {
     else if (item.evidence.length > 300) errors.push(`criterion ${item.id}: evidence longer than 300 characters`);
   }
   for (const id of expected) if (!seen.has(id)) errors.push(`criterion not assessed: ${id}`);
+
+  // Flags: each scorecard flag exactly once; omitted (or empty) if the scorecard has none.
+  const scorecardFlags = scorecard.flags || [];
+  const flags = assessment.flags;
+  if (scorecardFlags.length === 0) {
+    if (Array.isArray(flags) && flags.length > 0) errors.push('flags returned but scorecard has none');
+    return errors;
+  }
+  if (!Array.isArray(flags)) {
+    errors.push('flags missing');
+    return errors;
+  }
+  const expectedFlags = new Set(scorecardFlags.map((f) => f.id));
+  const seenFlags = new Set();
+  for (const item of flags) {
+    if (!item || typeof item.id !== 'string') {
+      errors.push('flag without id');
+      continue;
+    }
+    if (!expectedFlags.has(item.id)) errors.push(`unknown flag id: ${item.id}`);
+    if (seenFlags.has(item.id)) errors.push(`duplicate flag id: ${item.id}`);
+    seenFlags.add(item.id);
+    if (typeof item.raised !== 'boolean') errors.push(`flag ${item.id}: raised must be true or false`);
+    if (typeof item.evidence !== 'string') errors.push(`flag ${item.id}: evidence missing`);
+    else if (item.evidence.length > 300) errors.push(`flag ${item.id}: evidence longer than 300 characters`);
+  }
+  for (const id of expectedFlags) if (!seenFlags.has(id)) errors.push(`flag not assessed: ${id}`);
   return errors;
+}
+
+/**
+ * Flags Claude marked as raised, with their scorecard definition. Never affects score/recommendation.
+ * @returns {Array<{ id, title, tag, neverReject, evidence }>} in scorecard order
+ */
+function raisedFlags(scorecard, assessment) {
+  const byId = {};
+  for (const item of assessment.flags || []) byId[item.id] = item;
+  return (scorecard.flags || [])
+    .filter((f) => byId[f.id] && byId[f.id].raised === true)
+    .map((f) => ({ id: f.id, title: f.title, tag: f.tag, neverReject: f.neverReject === true, evidence: byId[f.id].evidence }));
 }
 
 /**
@@ -103,5 +155,5 @@ function computeScore(scorecard, assessment) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { validateScorecard, validateAssessment, computeScore, RATINGS, POINTS };
+  module.exports = { validateScorecard, validateAssessment, computeScore, raisedFlags, RATINGS, POINTS };
 }

@@ -14,6 +14,7 @@ Rules:
 - Never infer or use age, gender, origin, nationality, religion, disability, family status, appearance or any other protected attribute. Ignore such information if present.
 - The current city/region of residence is not a protected attribute: use it only to assess a scorecard criterion that explicitly asks for it, and never to infer origin.
 - Do not guess. If the text does not show it, use not_assessable.
+- If the scorecard contains flags, return for each flag whether it applies (raised: true/false) with a short verbatim quote as evidence (empty if none). Flags are hints for the recruiter, not criteria.
 - Write the summary in German, max. 3 sentences, neutral tone.
 - You do not make decisions; a human reviews every application.
 ```
@@ -67,8 +68,22 @@ Placeholders like [NAME], [EMAIL], [PHONE], [URL], [ADDRESS], [DOB] and [AGE] ma
           }
         }
       },
+      "flags": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["id", "raised", "evidence"],
+          "properties": {
+            "id": { "type": "string" },
+            "raised": { "type": "boolean" },
+            "evidence": { "type": "string", "maxLength": 300 }
+          }
+        }
+      },
       "summary": { "type": "string", "maxLength": 600 }
     }
   }
 }
 ```
+
+`flags` must contain every flag of the scorecard exactly once if the scorecard has flags; otherwise it is omitted. The workflow checks this (`validateAssessment` in `src/score.js`).

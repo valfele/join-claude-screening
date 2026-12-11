@@ -1,0 +1,168 @@
+// Flags (KI-Hinweis tags) and per-job thresholds. Spec: "Flags", "Scorecard format".
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { validateScorecard, validateAssessment, computeScore, raisedFlags } = require('../src/score');
+const { buildNote, tagsFor, mergeTags } = require('../src/note');
+const senior = require('../scorecards/senior-sales-manager-digital-health.json');
+const testJob = require('../scorecards/test-sales-manager.json');
+
+// Assessment for the senior scorecard: every criterion with the given default rating, overrides per id.
+function seniorAssessment(overrides = {}, flagRaised = false, flagEvidence = '') {
+  return {
+    summary: 'Kurze Zusammenfassung.',
+    criteria: senior.criteria.map((c) => ({
+      id: c.id,
+      rating: overrides[c.id] || (c.type === 'EXCLUDE' ? 'not_met' : 'met'),
+      evidence: '',
+    })),
+    flags: [{ id: 'eher-sales-manager', raised: flagRaised, evidence: flagEvidence }],
+  };
+}
+
+test('flag does not change score or recommendation (neverReject: recommendation stays Nein)', () => {
+  const without = seniorAssessment({ 'b2b-vertrieb-3-jahre': 'not_met' }, false);
+  const withFlag = seniorAssessment({ 'b2b-vertrieb-3-jahre': 'not_met' }, true, '2 Jahre Inside Sales');
+  assert.deepEqual(validateAssessment(withFlag, senior), []);
+  const a = computeScore(senior, without);
+  const b = computeScore(senior, withFlag);
+  assert.deepEqual(a, b);
+  assert.equal(b.recommendation, 'Nein'); // MUST not met
+  assert.equal(b.score, 85); // (20 - 3) / 20 = 0.85
+});
+
+test('raised flag -> KI-Hinweis tag in addition to the KI tag', () => {
+  const assessment = seniorAssessment({ 'b2b-vertrieb-3-jahre': 'not_met' }, true, '2 Jahre Inside Sales');
+  const flags = raisedFlags(senior, assessment);
+  assert.deepEqual(flags, [
+    {
+      id: 'eher-sales-manager',
+      title: 'Weniger als 3 Jahre B2B-Vertrieb',
+      tag: 'KI-Hinweis: Eher Sales Manager',
+      neverReject: true,
+      evidence: '2 Jahre Inside Sales',
+    },
+  ]);
+  assert.deepEqual(tagsFor('Nein', flags), ['KI: Nein', 'KI-Hinweis: Eher Sales Manager']);
+});
+
+test('flag not raised -> no hint tag, no Hinweise block', () => {
+  const assessment = seniorAssessment({}, false);
+  const flags = raisedFlags(senior, assessment);
+  assert.deepEqual(flags, []);
+  assert.deepEqual(tagsFor('Ja', flags), ['KI: Ja']);
+  const note = buildNote({
+    scorecard: senior,
+    assessment,
+    result: computeScore(senior, assessment),
+    promptVersion: 'screening-v1',
+    model: 'm',
+    date: new Date('2026-12-11T10:00:00Z'),
+    flags,
+  });
+  assert.doesNotMatch(note, /Hinweise:/);
+});
+
+test('note shows Hinweise block before the footer, incl. "nur auf diese Stelle" for neverReject', () => {
+  const assessment = seniorAssessment({ 'b2b-vertrieb-3-jahre': 'not_met' }, true, '2 Jahre Inside Sales');
+  const note = buildNote({
+    scorecard: senior,
+    assessment,
+    result: computeScore(senior, assessment),
+    promptVersion: 'screening-v1',
+    model: 'm',
+    date: new Date('2026-12-11T10:00:00Z'),
+    flags: raisedFlags(senior, assessment),
+  });
+  assert.match(
+    note,
+    /\n\nHinweise:\n⚑ Weniger als 3 Jahre B2B-Vertrieb – "2 Jahre Inside Sales"\n  → Die Empfehlung bezieht sich nur auf diese Stelle\.\n\nHinweis: Automatisch erstellte Empfehlung\. Die Entscheidung trifft ein Mensch\.$/,
+  );
+});
+
+test('flag without neverReject has no "nur auf diese Stelle" line', () => {
+  const sc = { ...senior, flags: [{ ...senior.flags[0], neverReject: false }] };
+  const assessment = seniorAssessment({}, true, '');
+  const note = buildNote({
+    scorecard: sc,
+    assessment,
+    result: computeScore(sc, assessment),
+    promptVersion: 'screening-v1',
+    model: 'm',
+    date: new Date(),
+    flags: raisedFlags(sc, assessment),
+  });
+  assert.match(note, /⚑ Weniger als 3 Jahre B2B-Vertrieb\n\nHinweis:/);
+  assert.doesNotMatch(note, /nur auf diese Stelle/);
+});
+
+test('re-run replaces previous KI and KI-Hinweis tags, keeps other tags', () => {
+  const existing = ['Top', 'KI: Nein', 'KI-Hinweis: Eher Sales Manager', 'Remote'];
+  assert.deepEqual(mergeTags(existing, ['KI: Ja']), ['Top', 'Remote', 'KI: Ja']);
+  assert.deepEqual(mergeTags(existing, ['KI: Nein', 'KI-Hinweis: Eher Sales Manager']), [
+    'Top',
+    'Remote',
+    'KI: Nein',
+    'KI-Hinweis: Eher Sales Manager',
+  ]);
+  assert.deepEqual(mergeTags([], ['KI: Ja', 'KI: Ja']), ['KI: Ja']);
+});
+
+test('validateAssessment checks flags against the scorecard', () => {
+  const missing = seniorAssessment();
+  delete missing.flags;
+  assert.ok(validateAssessment(missing, senior).includes('flags missing'));
+
+  const wrong = seniorAssessment();
+  wrong.flags = [
+    { id: 'eher-sales-manager', raised: 'yes', evidence: '' },
+    { id: 'eher-sales-manager', raised: true, evidence: '' },
+    { id: 'gibt-es-nicht', raised: true, evidence: 'x'.repeat(301) },
+  ];
+  const errors = validateAssessment(wrong, senior);
+  assert.ok(errors.includes('flag eher-sales-manager: raised must be true or false'));
+  assert.ok(errors.includes('duplicate flag id: eher-sales-manager'));
+  assert.ok(errors.includes('unknown flag id: gibt-es-nicht'));
+  assert.ok(errors.includes('flag gibt-es-nicht: evidence longer than 300 characters'));
+
+  const notAssessed = seniorAssessment();
+  notAssessed.flags = [];
+  assert.ok(validateAssessment(notAssessed, senior).includes('flag not assessed: eher-sales-manager'));
+});
+
+test('scorecard without flags: flags may be omitted or empty, but not filled', () => {
+  const base = {
+    summary: 'x',
+    criteria: testJob.criteria.map((c) => ({ id: c.id, rating: 'met', evidence: '' })),
+  };
+  assert.deepEqual(validateAssessment(base, testJob), []);
+  assert.deepEqual(validateAssessment({ ...base, flags: [] }, testJob), []);
+  assert.ok(
+    validateAssessment({ ...base, flags: [{ id: 'a', raised: true, evidence: '' }] }, testJob).includes(
+      'flags returned but scorecard has none',
+    ),
+  );
+});
+
+test('validateScorecard: flag tag must start with "KI-Hinweis:", ids unique', () => {
+  const bad = {
+    ...senior,
+    flags: [
+      { id: 'f1', title: 'F', tag: 'KI: Eher Sales Manager' },
+      { id: 'branchenerfahrung', title: 'G', tag: 'KI-Hinweis: G' },
+    ],
+  };
+  const errors = validateScorecard(bad);
+  assert.ok(errors.includes('flag f1: tag must start with "KI-Hinweis:"'));
+  assert.ok(errors.includes('duplicate id: branchenerfahrung'));
+});
+
+test('thresholds are per job: same ratings, different thresholds -> different recommendation', () => {
+  // score 85 with the senior scorecard (see above) but MUST met this time: rate b2b met, wiederkehrende-umsaetze not_met
+  const assessment = seniorAssessment({ 'wiederkehrende-umsaetze': 'not_met' }); // (20 - 3) / 20 = 85
+  assert.equal(computeScore(senior, assessment).score, 85);
+  assert.equal(computeScore(senior, assessment).recommendation, 'Ja'); // yes: 60
+  const stricter = { ...senior, thresholds: { yes: 90, unsure: 80 } };
+  assert.equal(computeScore(stricter, assessment).recommendation, 'Unsicher');
+  const strictest = { ...senior, thresholds: { yes: 95, unsure: 90 } };
+  assert.deepEqual(computeScore(strictest, assessment), { score: 85, recommendation: 'Nein', reason: 'score_low' });
+});

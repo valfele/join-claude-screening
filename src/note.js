@@ -58,9 +58,10 @@ function cleanEvidence(s) {
  * @param {string} p.model         Claude model id
  * @param {Date|string} p.date     time of the assessment
  * @param {boolean} [p.reassessment] true for a re-assessment on demand
+ * @param {Array} [p.flags]        raisedFlags() result; shown as "Hinweise" block
  * @returns {string} plain-text note
  */
-function buildNote({ scorecard, assessment, result, promptVersion, model, date, reassessment = false }) {
+function buildNote({ scorecard, assessment, result, promptVersion, model, date, reassessment = false, flags = [] }) {
   const byId = {};
   for (const item of assessment.criteria) byId[item.id] = item;
 
@@ -76,6 +77,14 @@ function buildNote({ scorecard, assessment, result, promptVersion, model, date, 
     const { symbol, label } = RATING_LINE[item.rating];
     const evidence = cleanEvidence(item.evidence);
     lines.push(`${symbol} ${c.title} (${c.type}, x${c.weight}): ${label}${evidence ? ` – "${evidence}"` : ''}`);
+  }
+  if (flags.length > 0) {
+    lines.push('', 'Hinweise:');
+    for (const f of flags) {
+      const evidence = cleanEvidence(f.evidence);
+      lines.push(`⚑ ${f.title}${evidence ? ` – "${evidence}"` : ''}`);
+      if (f.neverReject) lines.push('  → Die Empfehlung bezieht sich nur auf diese Stelle.');
+    }
   }
   lines.push('', FOOTER);
   return lines.join('\n');
@@ -102,12 +111,23 @@ function kiTag(recommendation) {
   return tag;
 }
 
-/** Replaces any previous "KI:" tag with the new one, keeps all other tags. */
-function mergeTags(existingTags, newTag) {
-  const others = (existingTags || []).filter((t) => !/^KI:/i.test(String(t).trim()));
-  return [...others, newTag];
+/**
+ * Replaces all previous "KI:" and "KI-Hinweis:" tags with the new ones, keeps all other tags.
+ * @param {string[]} existingTags tags currently set in JOIN
+ * @param {string|string[]} newTags the KI tag, optionally followed by KI-Hinweis tags
+ */
+function mergeTags(existingTags, newTags) {
+  const isOurs = (t) => /^KI(?:-Hinweis)?:/i.test(String(t).trim());
+  const others = (existingTags || []).filter((t) => !isOurs(t));
+  const add = [].concat(newTags).filter(Boolean);
+  return [...others, ...add.filter((t, i) => add.indexOf(t) === i)];
+}
+
+/** All tags to set for an assessment: the KI tag plus one KI-Hinweis tag per raised flag. */
+function tagsFor(recommendation, flags = []) {
+  return [kiTag(recommendation), ...flags.map((f) => f.tag)];
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { buildNote, buildManualReviewNote, kiTag, mergeTags, formatDate, MANUAL_REVIEW_REASONS };
+  module.exports = { buildNote, buildManualReviewNote, kiTag, tagsFor, mergeTags, formatDate, MANUAL_REVIEW_REASONS };
 }
