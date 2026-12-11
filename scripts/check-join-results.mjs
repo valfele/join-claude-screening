@@ -13,19 +13,20 @@ const get = async (p) => {
   if (!r.ok) throw new Error(`GET ${p.split('?')[0]} -> ${r.status}`);
   return r.json();
 };
-const test = Object.values(loadScorecards()).find((sc) => sc.tagLabel === 'Test');
-const jobId = test.jobId;
+const testJobs = Object.values(loadScorecards()).filter((sc) => String(sc.jobTitle).startsWith('Test'));
 const showIdx = process.argv.indexOf('--show-note');
 const show = showIdx > 0 ? String(process.argv[showIdx + 1]) : null;
 
+for (const { jobId } of testJobs) {
 const apps = (await get(`/applications?jobId=${jobId}&limit=50`)).data;
-console.log(`Test job ${jobId}: ${apps.length} applications\n`);
-console.log('applicationId  externalId   status  stage               KI-Notizen  Tags');
+console.log(`\nTest job ${jobId}: ${apps.length} applications`);
+console.log('applicationId  candidateId  externalId   status  stage               KI-Notizen  Tags');
 for (const a of apps) {
   const notes = (await get(`/candidates/${a.candidate.id}/notes?limit=50`)).data || [];
   const ki = notes.filter((n) => String(n.content).startsWith('KI-Vorabeinschätzung'));
   console.log(
-    `${String(a.id).padEnd(14)} ${String(a.externalId || '-').padEnd(12)} ${a.status.padEnd(7)} ${a.currentStage.type.padEnd(19)} ${String(ki.length).padEnd(11)} ${JSON.stringify(a.candidate.tags)}`,
+    `${String(a.id).padEnd(14)} ${String(a.candidate.id).padEnd(12)} ${String(a.externalId || '-').padEnd(12)} ${a.status.padEnd(7)} ${a.currentStage.type.padEnd(19)} ${String(ki.length).padEnd(11)} ${JSON.stringify(a.candidate.tags)}`,
   );
   if (show && String(a.id) === show) for (const n of ki) console.log(`\n--- note ${n.id} (${n.content.length} chars) ---\n${n.content}\n`);
+}
 }

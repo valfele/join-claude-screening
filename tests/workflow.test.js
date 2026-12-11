@@ -7,29 +7,33 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 let wf;
+let errWf;
 test.before(async () => {
-  const { buildWorkflow } = await import('../scripts/build-workflow.mjs');
+  const { buildWorkflow, buildErrorWorkflow } = await import('../scripts/build-workflow.mjs');
   wf = buildWorkflow();
+  errWf = buildErrorWorkflow();
 });
 
 test('every Code node is valid JavaScript', () => {
-  for (const n of wf.nodes.filter((x) => x.type === 'n8n-nodes-base.code')) {
+  for (const n of [...wf.nodes, ...errWf.nodes].filter((x) => x.type === 'n8n-nodes-base.code')) {
     assert.doesNotThrow(() => new vm.Script(`(async function () {\n${n.parameters.jsCode}\n})`), `node "${n.name}"`);
     assert.doesNotMatch(n.parameters.jsCode, /@include|@scorecards/, `unresolved marker in "${n.name}"`);
   }
 });
 
 test('every connection points to an existing node', () => {
-  const names = new Set(wf.nodes.map((n) => n.name));
-  for (const [from, c] of Object.entries(wf.connections)) {
-    assert.ok(names.has(from), from);
-    for (const out of c.main) for (const t of out) assert.ok(names.has(t.node), `${from} -> ${t.node}`);
+  for (const w of [wf, errWf]) {
+    const names = new Set(w.nodes.map((n) => n.name));
+    for (const [from, c] of Object.entries(w.connections)) {
+      assert.ok(names.has(from), from);
+      for (const out of c.main) for (const t of out) assert.ok(names.has(t.node), `${from} -> ${t.node}`);
+    }
   }
 });
 
 test('credentials are referenced by name only, no secrets in the workflow', () => {
-  const json = JSON.stringify(wf);
-  for (const n of wf.nodes.filter((x) => x.credentials)) {
+  const json = JSON.stringify([wf, errWf]);
+  for (const n of [...wf.nodes, ...errWf.nodes].filter((x) => x.credentials)) {
     for (const ref of Object.values(n.credentials)) assert.deepEqual(Object.keys(ref), ['name'], n.name);
   }
   assert.doesNotMatch(json, /sk-ant-|Bearer [A-Za-z0-9]/, 'secret-like string in workflow');
@@ -37,7 +41,7 @@ test('credentials are referenced by name only, no secrets in the workflow', () =
     const env = Object.fromEntries(
       fs.readFileSync(path.join(ROOT, '.env'), 'utf8').split(/\r?\n/).map((l) => l.split('=')).filter((p) => p.length >= 2),
     );
-    for (const key of ['JOIN_API_TOKEN', 'ANTHROPIC_API_KEY', 'N8N_API_KEY']) {
+    for (const key of ['JOIN_API_TOKEN', 'ANTHROPIC_API_KEY', 'N8N_API_KEY', 'ALERT_EMAIL']) {
       const v = (env[key] || '').trim();
       if (v.length > 8) assert.ok(!json.includes(v), `${key} value found in workflow`);
     }
@@ -81,4 +85,30 @@ test('workflow/screening.json is up to date (run npm run build)', () => {
   const file = path.join(ROOT, 'workflow', 'screening.json');
   assert.ok(fs.existsSync(file), 'workflow/screening.json missing');
   assert.equal(fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), JSON.stringify(wf, null, 2) + '\n');
+});
+
+test('schedule: every 2nd full hour 08–16, Mon–Fri, Berlin time; manual start available', () => {
+  const trig = wf.nodes.find((n) => n.name === 'Zeitplan');
+  assert.equal(trig.parameters.rule.interval[0].expression, '0 8-16/2 * * 1-5');
+  assert.equal(wf.settings.timezone, 'Europe/Berlin');
+  assert.ok(wf.nodes.some((n) => n.type === 'n8n-nodes-base.manualTrigger'));
+});
+
+test('error emails: recipient only from .env, email failure does not break the run, no personal data', () => {
+  for (const n of [...wf.nodes, ...errWf.nodes].filter((x) => x.type === 'n8n-nodes-base.emailSend')) {
+    assert.equal(n.parameters.toEmail, '={{ $json.to }}', n.name);
+    assert.equal(n.onError, 'continueRegularOutput', n.name);
+    assert.deepEqual(n.credentials, { smtp: { name: 'SMTP Fehlermeldung' } }, n.name);
+  }
+  assert.deepEqual(wf.connections['Fehler-Mail vorbereiten'].main[0].map((t) => t.node), ['Fehler-Mail senden']);
+  assert.ok(errWf.nodes.some((n) => n.type === 'n8n-nodes-base.errorTrigger'));
+  const alert = wf.nodes.find((n) => n.name === 'Fehler-Mail vorbereiten').parameters.jsCode;
+  assert.doesNotMatch(alert, /firstName|lastName|candidate\.email|cvText|noteText/);
+});
+
+test('application without CV is skipped: no note, no tag (status "skipped")', () => {
+  const code = (name) => wf.nodes.find((n) => n.name === name).parameters.jsCode;
+  assert.match(code('Anonymisieren + Prompt'), /cv\.missing\) return result\(\{ route: 'skip', reason: 'no_cv' \}\)/);
+  assert.match(code('Ergebnis bauen'), /route === 'skip'\) return \{ json: \{ \.\.\.base, status: 'skipped'[^}]*writeBack: false/);
+  assert.match(code('Neue Bewerbungen filtern'), /prev\.status === 'skipped'/);
 });

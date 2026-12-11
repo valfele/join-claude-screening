@@ -78,7 +78,8 @@ Flow: list applications of the allowed jobs → skip those already in the proces
 
 ```powershell
 npm run setup:n8n   # once: credentials (from .env, domain-restricted) + data table "KI-Screening Protokoll"
-npm run deploy      # build + create/update the workflow in n8n (stays inactive)
+npm run deploy      # build + create/update both workflows in n8n (activation unchanged)
+npm run deploy -- --activate     # same, and switch the schedule on (--deactivate: off)
 npm run screening   # one manual run; prints ids/status/score, report with note texts in data/
 npm run screening -- --reset-test-job   # same, but assess the TEST job's applications again
 ```
@@ -87,7 +88,16 @@ npm run screening -- --reset-test-job   # same, but assess the TEST job's applic
 - **Processing log:** n8n → *Overview* → *Data tables* → "KI-Screening Protokoll". One row per application (status, recommendation, score, model, prompt version, input hash, tokens, note text). No CV text, no names.
 - **Re-assess** (e.g. after a scorecard change): in that table set `status` to `reassess` for the rows you want (or `npm run screening -- --reassess-job <jobId>`). Next run: new note "Neubewertung", the job's KI tags are replaced, the old note stays.
 - **Check JOIN** (test job, read-only): `node scripts/check-join-results.mjs` – stage, KI tags and number of KI notes per application.
-- **Schedule:** every 15 min, Mon–Fri 07:00–19:45 – only once the workflow is activated (not before phase 5/6).
+- **Schedule:** 08, 10, 12, 14 and 16 h, Mon–Fri (Berlin time), while the workflow is active and Docker runs on this PC. Runs without new applications cost nothing (no Claude call).
+- **Start manually:** n8n → workflow "JOIN KI-Screening" → button *Execute workflow* (bottom centre). Or `npm run screening`.
+- **Applications without CV** are not assessed: no note, no tag (log status `skipped`).
+- **Error emails** go to `ALERT_EMAIL` (.env): one email per run with the applications that failed (ids + step only), and one if a run aborts as a whole (workflow "JOIN KI-Screening – Fehlermeldung"). Needs the SMTP credential below.
+
+### SMTP credential for error emails (one-time, Valentin)
+n8n → *Overview* → *Create* (arrow next to it) → *Credential* → search **SMTP** → fill in:
+- Name (top left, click the title): `SMTP Fehlermeldung` (exactly)
+- User: your Microsoft 365 address · Password: your password or an app password · Host: `smtp.office365.com` · Port: `587` · SSL/TLS: off (STARTTLS is used)
+- *Save*. Then tell Claude – it redeploys and sends a test email. If Microsoft refuses the login ("SMTP AUTH disabled"), IT has to enable SMTP AUTH for this mailbox or provide a sending mailbox.
 
 ## Everyday commands
 
@@ -109,6 +119,8 @@ docker compose logs -f n8n  # logs
 | `JOIN_JOB_IDS` | Comma-separated JOIN job ids the workflow may touch (allowlist) |
 | `WRITE_BACK` | `false` = results only in local log; `true` = note + tag in JOIN |
 | `PROMPT_VERSION` | `screening-v2` (current) |
+| `ALERT_EMAIL` | recipient of error emails |
+| `ALERT_FROM` | optional sender address (default: `ALERT_EMAIL`) |
 | `CLAUDE_MODE` | `mock` = test mode without Claude (default), `live` = real Claude call |
 | `CLAUDE_THINKING` | `off` / `low` / `medium` (default) / `high` – see [prompts/screening-v2.md](prompts/screening-v2.md) |
 | `SCREENING_START_DATE` | optional: only applications created on/after this date (e.g. `2026-12-01`) |

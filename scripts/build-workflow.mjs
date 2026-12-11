@@ -14,6 +14,8 @@ const JOIN_VERSION = '2026-11-17';
 const CRED_JOIN_V3 = { httpHeaderAuth: { name: 'JOIN API v3' } };
 const CRED_JOIN_V2 = { httpHeaderAuth: { name: 'JOIN API v2 (Tags)' } };
 const CRED_ANTHROPIC = { httpHeaderAuth: { name: 'Anthropic API' } };
+const CRED_SMTP = { smtp: { name: 'SMTP Fehlermeldung' } };
+export const ERROR_WORKFLOW_NAME = 'JOIN KI-Screening – Fehlermeldung';
 
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8').replace(/\r\n?/g, '\n');
 
@@ -83,6 +85,46 @@ function switchNode(name, position, expression, numberOutputs = 2) {
 
 const logTable = { __rl: true, mode: 'name', value: LOG_TABLE };
 
+// Email via SMTP (credential "SMTP Fehlermeldung", created by Valentin in the n8n UI). Recipient from .env (ALERT_EMAIL).
+// A failing email must not break the run -> continue on error.
+function emailNode(name, position) {
+  return {
+    id: nid(),
+    name,
+    type: 'n8n-nodes-base.emailSend',
+    typeVersion: 2.1,
+    position,
+    onError: 'continueRegularOutput',
+    credentials: structuredClone(CRED_SMTP),
+    parameters: {
+      fromEmail: '={{ $json.from }}',
+      toEmail: '={{ $json.to }}',
+      subject: '={{ $json.subject }}',
+      emailFormat: 'text',
+      text: '={{ $json.text }}',
+      options: { appendAttribution: false },
+    },
+  };
+}
+
+// Separate small workflow, set as "error workflow" of the screening: runs when a scheduled run fails as a whole.
+export function buildErrorWorkflow() {
+  id = 100;
+  return {
+    name: ERROR_WORKFLOW_NAME,
+    nodes: [
+      { id: nid(), name: 'Bei Fehler', type: 'n8n-nodes-base.errorTrigger', typeVersion: 1, position: [0, 0], parameters: {} },
+      code('Mail vorbereiten', 'error-alert.js', [240, 0], 'runOnceForAllItems'),
+      emailNode('Mail senden', [480, 0]),
+    ],
+    connections: {
+      'Bei Fehler': { main: [[{ node: 'Mail vorbereiten', type: 'main', index: 0 }]] },
+      'Mail vorbereiten': { main: [[{ node: 'Mail senden', type: 'main', index: 0 }]] },
+    },
+    settings: { executionOrder: 'v1', timezone: 'Europe/Berlin' },
+  };
+}
+
 export function buildWorkflow() {
   id = 0;
   const nodes = [
@@ -112,7 +154,7 @@ export function buildWorkflow() {
       type: 'n8n-nodes-base.scheduleTrigger',
       typeVersion: 1.2,
       position: [0, 0],
-      parameters: { rule: { interval: [{ field: 'cronExpression', expression: '*/15 7-19 * * 1-5' }] } },
+      parameters: { rule: { interval: [{ field: 'cronExpression', expression: '0 8-16/2 * * 1-5' }] } },
     },
     { id: nid(), name: 'Manuell starten', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, position: [0, 200], parameters: {} },
     code('Konfiguration', 'config.js', [240, 100], 'runOnceForAllItems'),
@@ -159,6 +201,8 @@ export function buildWorkflow() {
       parameters: { batchSize: 1, options: {} },
     },
     code('Lauf-Zusammenfassung', 'summary.js', [1680, -120], 'runOnceForAllItems'),
+    code('Fehler-Mail vorbereiten', 'alert.js', [1920, -120], 'runOnceForAllItems'),
+    emailNode('Fehler-Mail senden', [2160, -120]),
     joinV3('JOIN: Bewerbung laden', [1680, 200], '=https://api.join.com/v3/applications/{{ $json.applicationId }}', { onError: 'continueErrorOutput' }),
     code('Fehler beim Laden', 'load-error.js', [1920, 420]),
     code('Dokumente laden', 'documents.js', [1920, 200], 'runOnceForAllItems'),
@@ -266,6 +310,8 @@ export function buildWorkflow() {
     'Protokoll lesen': { main: [[to('Neue Bewerbungen filtern')]] },
     'Neue Bewerbungen filtern': { main: [[to('Einzeln verarbeiten')]] },
     'Einzeln verarbeiten': { main: [[to('Lauf-Zusammenfassung')], [to('JOIN: Bewerbung laden')]] },
+    'Lauf-Zusammenfassung': { main: [[to('Fehler-Mail vorbereiten')]] },
+    'Fehler-Mail vorbereiten': { main: [[to('Fehler-Mail senden')]] },
     'JOIN: Bewerbung laden': { main: [[to('Dokumente laden')], [to('Fehler beim Laden')]] },
     'Fehler beim Laden': { main: [[to('Protokoll-Zeile')]] },
     'Dokumente laden': { main: [[to('PDF-Text auslesen')]] },
@@ -298,5 +344,6 @@ export function buildWorkflow() {
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const wf = buildWorkflow();
   fs.writeFileSync(path.join(ROOT, 'workflow', 'screening.json'), JSON.stringify(wf, null, 2) + '\n');
+  fs.writeFileSync(path.join(ROOT, 'workflow', 'error-alert.json'), JSON.stringify(buildErrorWorkflow(), null, 2) + '\n');
   console.log(`workflow/screening.json: ${wf.nodes.length} nodes, scorecards for jobs ${Object.keys(loadScorecards()).join(', ')}`);
 }

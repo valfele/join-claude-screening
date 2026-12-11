@@ -52,6 +52,7 @@ function manualReview(reason, extra = {}) {
 }
 
 if (prep.route === 'error') return { json: { ...base, status: 'error', step: prep.step, errorMessage: prep.errorMessage, writeBack: false } };
+if (prep.route === 'skip') return { json: { ...base, status: 'skipped', recommendation: '', reason: prep.reason, writeBack: false } };
 if (prep.route === 'manual') return manualReview(prep.reason);
 
 // --- Claude answered (or failed) ---

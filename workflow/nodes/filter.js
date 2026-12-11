@@ -27,7 +27,7 @@ for (const page of $('JOIN: Bewerbungen auflisten').all()) {
     let prev = log.get(id);
     if (prev && prev.mode === 'mock' && mode === 'live') prev = undefined; // a test-mode result never blocks the real assessment
     const reassessment = Boolean(prev && prev.status === 'reassess'); // set by hand in the data table (or npm run screening -- --reassess-job)
-    if (prev && !reassessment && (prev.status === 'done' || prev.status === 'manual_review')) continue; // idempotency
+    if (prev && !reassessment && (prev.status === 'done' || prev.status === 'manual_review' || prev.status === 'skipped')) continue; // idempotency
     if (prev && prev.status === 'error' && Number(prev.attempts || 0) >= MAX_ATTEMPTS) continue;
     const job = jobs.get(String(a.jobId)) || {};
     out.push({

@@ -31,7 +31,7 @@ if (String(app.jobId) !== String(ctx.jobId) || !allow.has(String(app.jobId))) {
   return result({ route: 'error', step: 'job_check', errorMessage: 'Bewerbung gehört nicht zu einer freigegebenen Stelle' });
 }
 const cv = docs.cv;
-if (!cv || cv.missing) return result({ route: 'manual', reason: 'no_cv' });
+if (!cv || cv.missing) return result({ route: 'skip', reason: 'no_cv' }); // not assessed, nothing written (Valentin, 2026-12-11)
 if (cv.downloadError) return result({ route: 'error', step: 'cv_download', errorMessage: cv.downloadError });
 if (cv.unsupported) return result({ route: 'manual', reason: 'unsupported_format' });
 if (!hasEnoughText(cv.text)) return result({ route: 'manual', reason: 'no_text' });

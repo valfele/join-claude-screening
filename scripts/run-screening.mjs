@@ -17,7 +17,7 @@ if (!wf) throw new Error(`workflow "${WORKFLOW_NAME}" not found – run npm run 
 const tables0 = (await n8n('GET', `/data-tables?filter=${encodeURIComponent(JSON.stringify({ name: LOG_TABLE }))}`)).data;
 const logTable = tables0.find((t) => t.name === LOG_TABLE);
 if (process.argv.includes('--reset-test-job')) {
-  const testJobs = Object.values(loadScorecards()).filter((sc) => sc.tagLabel === 'Test').map((sc) => Number(sc.jobId));
+  const testJobs = Object.values(loadScorecards()).filter((sc) => String(sc.jobTitle).startsWith('Test')).map((sc) => Number(sc.jobId));
   if (testJobs.length !== 1) throw new Error('expected exactly one scorecard with tagLabel "Test"');
   const filter = { type: 'and', filters: [{ columnName: 'jobId', condition: 'eq', value: testJobs[0] }] };
   await n8n('DELETE', `/data-tables/${logTable.id}/rows/delete?filter=${encodeURIComponent(JSON.stringify(filter))}`);

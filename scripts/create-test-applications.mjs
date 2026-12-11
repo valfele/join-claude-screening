@@ -3,7 +3,7 @@
 //
 // Safety:
 // - refuses any job whose title does not start with "Test" or that is not OFFLINE
-// - refuses the live job ids from scorecards/ (all scorecards except the test one)
+// - refuses the live job ids from scorecards/ (all scorecards whose job title does not start with "Test")
 // - idempotent: skips fixtures whose externalId (ki-test-NN) already exists on the job
 // - only invented people; all emails on reserved example.* domains
 //
@@ -38,7 +38,7 @@ const ROOT = path.join(import.meta.dirname, '..');
 const liveIds = fs
   .readdirSync(path.join(ROOT, 'scorecards'))
   .map((f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'scorecards', f), 'utf8')))
-  .filter((sc) => sc.tagLabel !== 'Test')
+  .filter((sc) => !String(sc.jobTitle).startsWith('Test'))
   .map((sc) => String(sc.jobId));
 if (liveIds.includes(String(jobId))) {
   console.log(`REFUSED: ${jobId} is a live job.`);

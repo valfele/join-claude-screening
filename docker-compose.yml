@@ -38,6 +38,8 @@ services:
       - CLAUDE_THINKING=${CLAUDE_THINKING:-medium}
       - SCREENING_START_DATE=${SCREENING_START_DATE:-}
       - MAX_PER_RUN=${MAX_PER_RUN:-25}
+      - ALERT_EMAIL=${ALERT_EMAIL:-}
+      - ALERT_FROM=${ALERT_FROM:-}
     volumes:
       - n8n_data:/home/node/.n8n
 
