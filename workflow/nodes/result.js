@@ -24,6 +24,8 @@ const base = {
   model: configuredModel,
   inputHash: prep.inputHash || '',
   attempts,
+  skipNote: Boolean(ctx.existingNoteId),
+  noteId: ctx.existingNoteId || null,
 };
 const canWrite = (status) =>
   String($env.WRITE_BACK || 'false').trim() === 'true' &&
@@ -32,7 +34,7 @@ const canWrite = (status) =>
   (status === 'done' || status === 'manual_review');
 
 function manualReview(reason, extra = {}) {
-  const noteText = buildManualReviewNote({ scorecard, reason, promptVersion, model: base.model, date });
+  const noteText = buildManualReviewNote({ scorecard, reason, promptVersion, model: base.model, date, reassessment: Boolean(ctx.reassessment) });
   const newTags = tagsFor('manual_review', scorecard);
   return {
     json: {
@@ -81,7 +83,7 @@ if (errors.length) {
 const model = res.model || configuredModel;
 const score = computeScore(scorecard, res.assessment);
 const flags = raisedFlags(scorecard, res.assessment);
-const noteText = buildNote({ scorecard, assessment: res.assessment, result: score, promptVersion, model, date, flags });
+const noteText = buildNote({ scorecard, assessment: res.assessment, result: score, promptVersion, model, date, flags, reassessment: Boolean(ctx.reassessment) });
 const newTags = tagsFor(score.recommendation, scorecard, flags);
 return {
   json: {

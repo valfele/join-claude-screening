@@ -2,6 +2,8 @@
 // Terminal: ids, status, recommendation, score, Claude usage only (no CV text, no names).
 // Full results incl. note texts -> data/screening-report-<time>.md (gitignored, local only).
 // Usage: npm run screening
+//        npm run screening -- --reassess-job <jobId>  (assess all logged applications of that job again: new note "Neubewertung")
+//        npm run screening -- --reassess-app <applicationId>
 //        npm run screening -- --reset-test-job   (first deletes the log rows of the TEST job, so its
 //                                                 applications are assessed again – only for the scorecard with tagLabel "Test")
 import fs from 'node:fs';
@@ -20,6 +22,22 @@ if (process.argv.includes('--reset-test-job')) {
   const filter = { type: 'and', filters: [{ columnName: 'jobId', condition: 'eq', value: testJobs[0] }] };
   await n8n('DELETE', `/data-tables/${logTable.id}/rows/delete?filter=${encodeURIComponent(JSON.stringify(filter))}`);
   console.log(`Log rows of test job ${testJobs[0]} deleted – its applications will be assessed again.`);
+}
+const appIdx = process.argv.indexOf('--reassess-app');
+if (appIdx > 0) {
+  const applicationId = Number(process.argv[appIdx + 1]);
+  if (!applicationId) throw new Error('--reassess-app needs a JOIN application id');
+  const filter = { type: 'and', filters: [{ columnName: 'applicationId', condition: 'eq', value: applicationId }] };
+  await n8n('PATCH', `/data-tables/${logTable.id}/rows/update`, { filter, data: { status: 'reassess' } });
+  console.log(`Application ${applicationId} marked "reassess".`);
+}
+const reIdx = process.argv.indexOf('--reassess-job');
+if (reIdx > 0) {
+  const jobId = Number(process.argv[reIdx + 1]);
+  if (!jobId) throw new Error('--reassess-job needs a JOIN job id');
+  const filter = { type: 'and', filters: [{ columnName: 'jobId', condition: 'eq', value: jobId }] };
+  await n8n('PATCH', `/data-tables/${logTable.id}/rows/update`, { filter, data: { status: 'reassess' } });
+  console.log(`Job ${jobId}: all logged applications marked "reassess" – they get a new note (Neubewertung) and their tags are replaced.`);
 }
 const started = new Date();
 const { executionId } = await n8n('POST', `/workflows/${wf.id}/run`, {

@@ -49,5 +49,14 @@
   "thresholds": {
     "yes": 70,
     "unsure": 40
-  }
+  },
+  "flags": [
+    {
+      "id": "fuehrung-pruefen",
+      "title": "Führungserfahrung im Vertrieb",
+      "description": "Hat ein Vertriebsteam disziplinarisch oder fachlich geführt (z. B. Head of Sales, Teamleitung Vertrieb). Hinweis für eine mögliche Führungsrolle, kein Kriterium für diese Stelle.",
+      "tag": "KI-Hinweis: Test – Führungserfahrung",
+      "neverReject": true
+    }
+  ]
 }

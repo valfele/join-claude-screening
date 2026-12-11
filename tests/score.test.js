@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { validateScorecard, validateAssessment, computeScore } = require('../src/score');
-const scorecard = require('../scorecards/test-sales-manager.json');
+// test scorecard without its flag: these tests are about criteria only (flags: tests/flags.test.js)
+const { flags: _flags, ...scorecard } = require('../scorecards/test-sales-manager.json');
 
 // Build an assessment from { id: rating }
 function assessment(ratings, summary = 'Kurze Zusammenfassung.') {

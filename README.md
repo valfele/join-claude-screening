@@ -12,8 +12,8 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
 | 1 | Setup (Docker, n8n, API access) | done |
 | 2 | Anonymisation, score, note + tests | done |
 | 3 | JOIN API check ([findings](docs/join-api-notes.md)) | done |
-| 4 | Workflow dry run (test job, `WRITE_BACK=false`) | done – live Claude runs on test job, awaiting OK |
-| 5 | Write-back on test job | – |
+| 4 | Workflow dry run (test job, `WRITE_BACK=false`) | done |
+| 5 | Write-back on test job ([acceptance results](docs/acceptance-phase5.md)) | done, 4 points open |
 | 6 | Live jobs (only after explicit OK + DPA) | – |
 | 7 | Handover to company n8n | – |
 
@@ -84,7 +84,9 @@ npm run screening -- --reset-test-job   # same, but assess the TEST job's applic
 ```
 
 - **Test mode** (`CLAUDE_MODE=mock`): a keyword match replaces Claude, nothing leaves n8n, results are marked "TESTMODUS" and are never written to JOIN. Lets the whole chain run without an Anthropic key.
-- **Processing log:** n8n → *Overview* → *Data tables* → "KI-Screening Protokoll". One row per application (status, recommendation, score, model, prompt version, input hash, tokens, note text). No CV text, no names. To re-run an application, delete its row there.
+- **Processing log:** n8n → *Overview* → *Data tables* → "KI-Screening Protokoll". One row per application (status, recommendation, score, model, prompt version, input hash, tokens, note text). No CV text, no names.
+- **Re-assess** (e.g. after a scorecard change): in that table set `status` to `reassess` for the rows you want (or `npm run screening -- --reassess-job <jobId>`). Next run: new note "Neubewertung", the job's KI tags are replaced, the old note stays.
+- **Check JOIN** (test job, read-only): `node scripts/check-join-results.mjs` – stage, KI tags and number of KI notes per application.
 - **Schedule:** every 15 min, Mon–Fri 07:00–19:45 – only once the workflow is activated (not before phase 5/6).
 
 ## Everyday commands

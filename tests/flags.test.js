@@ -4,7 +4,8 @@ const assert = require('node:assert/strict');
 const { validateScorecard, validateAssessment, computeScore, raisedFlags } = require('../src/score');
 const { buildNote, tagsFor, mergeTags } = require('../src/note');
 const senior = require('../scorecards/senior-sales-manager-digital-health.json');
-const testJob = require('../scorecards/test-sales-manager.json');
+// a scorecard WITHOUT flags (copy of the test scorecard, flags removed)
+const { flags: _testFlags, ...testJob } = require('../scorecards/test-sales-manager.json');
 
 // Assessment for the senior scorecard: every criterion with the given default rating, overrides per id.
 function seniorAssessment(overrides = {}, flagRaised = false, flagEvidence = '') {

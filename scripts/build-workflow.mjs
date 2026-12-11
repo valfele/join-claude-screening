@@ -70,14 +70,14 @@ function joinV3(name, position, url, extra = {}) {
   };
 }
 
-function switchNode(name, position, expression) {
+function switchNode(name, position, expression, numberOutputs = 2) {
   return {
     id: nid(),
     name,
     type: 'n8n-nodes-base.switch',
     typeVersion: 3.2,
     position,
-    parameters: { mode: 'expression', numberOutputs: 2, output: `={{ ${expression} }}` },
+    parameters: { mode: 'expression', numberOutputs, output: `={{ ${expression} }}` },
   };
 }
 
@@ -201,7 +201,8 @@ export function buildWorkflow() {
     code('Claude-Testmodus', 'mock.js', [3120, 160]),
     code('Ergebnis bauen', 'result.js', [3360, 200]),
     switchNode('Nochmal versuchen?', [3600, 200], '$json.retry ? 0 : 1'),
-    switchNode('In JOIN schreiben?', [3840, 200], '$json.writeBack ? 0 : 1'),
+    // 0 = note + tags, 1 = log only, 2 = tags only (note already written in an earlier run)
+    switchNode('In JOIN schreiben?', [3840, 200], '$json.writeBack ? ($json.skipNote ? 2 : 0) : 1', 3),
     joinV3('JOIN: Notiz anlegen', [4080, 0], '=https://api.join.com/v3/candidates/{{ $json.candidateId }}/notes', {
       parameters: {
         method: 'POST',
@@ -276,7 +277,7 @@ export function buildWorkflow() {
     'Claude-Testmodus': { main: [[to('Ergebnis bauen')]] },
     'Ergebnis bauen': { main: [[to('Nochmal versuchen?')]] },
     'Nochmal versuchen?': { main: [[to('Echt oder Test?')], [to('In JOIN schreiben?')]] },
-    'In JOIN schreiben?': { main: [[to('JOIN: Notiz anlegen')], [to('Protokoll-Zeile')]] },
+    'In JOIN schreiben?': { main: [[to('JOIN: Notiz anlegen')], [to('Protokoll-Zeile')], [to('JOIN v2: Tags setzen')]] },
     'JOIN: Notiz anlegen': { main: [[to('JOIN v2: Tags setzen')], [to('Notiz-Fehler')]] },
     'JOIN v2: Tags setzen': { main: [[to('Geschrieben')], [to('Tag-Fehler')]] },
     Geschrieben: { main: [[to('Protokoll-Zeile')]] },

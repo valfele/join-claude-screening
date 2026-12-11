@@ -66,7 +66,7 @@ test('write-back is guarded: WRITE_BACK, live mode and job allowlist', () => {
   assert.match(result, /prep\.mode === 'live'/);
   assert.match(result, /allow\.has\(String\(prep\.jobId\)\)/);
   const sw = wf.nodes.find((n) => n.name === 'In JOIN schreiben?');
-  assert.equal(sw.parameters.output, '={{ $json.writeBack ? 0 : 1 }}');
+  assert.equal(sw.parameters.output, '={{ $json.writeBack ? ($json.skipNote ? 2 : 0) : 1 }}');
 });
 
 test('scorecards of all jobs are inlined', () => {

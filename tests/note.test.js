@@ -126,3 +126,8 @@ test('note stays within JOIN\'s 2,500 characters even in the worst case', () => 
   // all criteria are still listed
   for (const c of big.criteria) assert.ok(note.includes(c.title), c.title);
 });
+
+test('manual review note on re-assessment says "Neubewertung"', () => {
+  const n = buildManualReviewNote({ scorecard, reason: 'no_text', promptVersion: 'screening-v2', model: 'm', date: new Date('2026-12-11T10:00:00Z'), reassessment: true });
+  assert.match(n, /^KI-Vorabeinschätzung – Neubewertung \(screening-v2, m, 11\.12\.2026\)/);
+});

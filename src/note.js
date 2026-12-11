@@ -110,11 +110,11 @@ function buildNote({ scorecard, assessment, result, promptVersion, model, date, 
 
 /**
  * Note for applications that end in "KI <label>: manual review" (no CV, no text, Claude error, ...).
- * @param {object} p { scorecard, reason: key of MANUAL_REVIEW_REASONS, promptVersion, model, date }
+ * @param {object} p { scorecard, reason: key of MANUAL_REVIEW_REASONS, promptVersion, model, date, reassessment }
  */
-function buildManualReviewNote({ scorecard, reason, promptVersion, model, date }) {
+function buildManualReviewNote({ scorecard, reason, promptVersion, model, date, reassessment = false }) {
   return [
-    ...header({ promptVersion, model, date, jobTitle: scorecard.jobTitle }),
+    ...header({ promptVersion, model, date, reassessment, jobTitle: scorecard.jobTitle }),
     'Empfehlung: keine – bitte manuell prüfen',
     `Grund: ${MANUAL_REVIEW_REASONS[reason] || 'Unbekannter Fehler.'}`,
     '',

@@ -1,5 +1,6 @@
 // Node "Neue Bewerbungen filtern": all listed applications minus those already in the processing log.
 // Only ACTIVE applications of allowed jobs; at most MAX_PER_RUN per run (cost guard).
+// Status "reassess" in the log = assess again on demand (new note "Neubewertung", tags replaced).
 // @include src/prompt.js
 const MAX_PER_RUN = Number($env.MAX_PER_RUN || 25);
 const MAX_ATTEMPTS = 3;
@@ -25,7 +26,8 @@ for (const page of $('JOIN: Bewerbungen auflisten').all()) {
     if (a.status !== 'ACTIVE') continue; // knockout-rejected, withdrawn, hired: nothing to pre-screen
     let prev = log.get(id);
     if (prev && prev.mode === 'mock' && mode === 'live') prev = undefined; // a test-mode result never blocks the real assessment
-    if (prev && (prev.status === 'done' || prev.status === 'manual_review')) continue; // idempotency
+    const reassessment = Boolean(prev && prev.status === 'reassess'); // set by hand in the data table (or npm run screening -- --reassess-job)
+    if (prev && !reassessment && (prev.status === 'done' || prev.status === 'manual_review')) continue; // idempotency
     if (prev && prev.status === 'error' && Number(prev.attempts || 0) >= MAX_ATTEMPTS) continue;
     const job = jobs.get(String(a.jobId)) || {};
     out.push({
@@ -35,7 +37,10 @@ for (const page of $('JOIN: Bewerbungen auflisten').all()) {
         jobTitle: job.title || scorecards.get(String(a.jobId)).jobTitle,
         jobDescription: htmlToText(job.description),
         scorecard: scorecards.get(String(a.jobId)),
-        attempts: prev ? Number(prev.attempts || 0) : 0,
+        attempts: prev && !reassessment ? Number(prev.attempts || 0) : 0,
+        reassessment,
+        // note already in JOIN, only the tags failed last time -> do not create a second note
+        existingNoteId: prev && prev.status === 'error' && prev.step === 'join_tags' && prev.noteId ? prev.noteId : null,
       },
     });
   }
