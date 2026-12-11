@@ -12,7 +12,7 @@ function keywords(criterion) {
   return [...new Set(text.match(/[\p{L}]{5,}/gu) || [])].filter((w) => !stop.has(w));
 }
 
-/** Fake tool input in the shape of submit_assessment. */
+/** Fake answer in the shape of the assessment JSON. */
 function mockAssessment(scorecard, cvText) {
   const lines = String(cvText || '').split('\n').map((l) => l.trim()).filter(Boolean);
   const lower = lines.map((l) => l.toLowerCase());
@@ -38,8 +38,8 @@ function mockClaudeResponse(request, scorecard, cvText) {
   const promptChars = JSON.stringify(request).length;
   return {
     model: MOCK_MODEL,
-    stop_reason: 'tool_use',
-    content: [{ type: 'tool_use', id: 'mock', name: 'submit_assessment', input: mockAssessment(scorecard, cvText) }],
+    stop_reason: 'end_turn',
+    content: [{ type: 'text', text: JSON.stringify(mockAssessment(scorecard, cvText)) }],
     // rough estimate (~4 characters per token) so the cost report has numbers to show
     usage: { input_tokens: Math.round(promptChars / 4), output_tokens: 0 },
   };

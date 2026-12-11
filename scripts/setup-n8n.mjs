@@ -45,6 +45,7 @@ const LOG_COLUMNS = [
   ['promptVersion', 'string'],
   ['model', 'string'],
   ['mode', 'string'], // live | mock
+  ['thinking', 'string'], // CLAUDE_THINKING of the run: off | low | medium | high
   ['inputHash', 'string'],
   ['tokensIn', 'number'],
   ['tokensOut', 'number'],

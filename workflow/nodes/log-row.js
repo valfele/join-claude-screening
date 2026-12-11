@@ -16,6 +16,7 @@ return {
     promptVersion: r.promptVersion || '',
     model: r.model || '',
     mode: r.mode || '',
+    thinking: r.thinking || '',
     inputHash: r.inputHash || '',
     tokensIn: num(r.tokensIn) || 0,
     tokensOut: num(r.tokensOut) || 0,

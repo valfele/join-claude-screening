@@ -12,7 +12,7 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
 | 1 | Setup (Docker, n8n, API access) | done |
 | 2 | Anonymisation, score, note + tests | done |
 | 3 | JOIN API check ([findings](docs/join-api-notes.md)) | done |
-| 4 | Workflow dry run (test job, `WRITE_BACK=false`) | built; test mode run green, live Claude run waits for API key |
+| 4 | Workflow dry run (test job, `WRITE_BACK=false`) | done – live Claude runs on test job, awaiting OK |
 | 5 | Write-back on test job | – |
 | 6 | Live jobs (only after explicit OK + DPA) | – |
 | 7 | Handover to company n8n | – |
@@ -50,7 +50,7 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
 | [src/anonymise.js](src/anonymise.js) | Replaces name, email, phone, URL, street/house no./postcode, date/place of birth, age with placeholders; removes lines with marital status, nationality, religion, gender. **City/region of residence stays.** |
 | [src/score.js](src/score.js) | Validates Claude's answer against the schema + scorecard; computes score and recommendation (Ja / Unsicher / Nein) per spec rules |
 | [src/note.js](src/note.js) | German note text for JOIN, manual-review note, `KI:` tag handling |
-| [prompts/screening-v1.md](prompts/screening-v1.md) | System prompt, user message template, tool schema |
+| [prompts/screening-v2.md](prompts/screening-v2.md) | System prompt, user message template, JSON output schema (v1 kept for traceability) |
 | [scorecards/test-sales-manager.json](scorecards/test-sales-manager.json) | Example scorecard for the JOIN test job (incl. NICE criterion "region") |
 | [tests/fixtures/cvs/](tests/fixtures/cvs/) | 10 **invented** CVs (4 fit, 3 borderline, 3 misfit; DE + EN) with the expected anonymisation result in the header |
 | [tests/fixtures/files/](tests/fixtures/files/) | The same CVs as PDF/DOCX for test applications (one with photo + date of birth, one scanned PDF without text) – regenerate with `npm run fixtures` |
@@ -80,6 +80,7 @@ Flow: list applications of the allowed jobs → skip those already in the proces
 npm run setup:n8n   # once: credentials (from .env, domain-restricted) + data table "KI-Screening Protokoll"
 npm run deploy      # build + create/update the workflow in n8n (stays inactive)
 npm run screening   # one manual run; prints ids/status/score, report with note texts in data/
+npm run screening -- --reset-test-job   # same, but assess the TEST job's applications again
 ```
 
 - **Test mode** (`CLAUDE_MODE=mock`): a keyword match replaces Claude, nothing leaves n8n, results are marked "TESTMODUS" and are never written to JOIN. Lets the whole chain run without an Anthropic key.
@@ -105,8 +106,9 @@ docker compose logs -f n8n  # logs
 | `ANTHROPIC_MODEL` | Claude Sonnet model id |
 | `JOIN_JOB_IDS` | Comma-separated JOIN job ids the workflow may touch (allowlist) |
 | `WRITE_BACK` | `false` = results only in local log; `true` = note + tag in JOIN |
-| `PROMPT_VERSION` | e.g. `screening-v1` |
+| `PROMPT_VERSION` | `screening-v2` (current) |
 | `CLAUDE_MODE` | `mock` = test mode without Claude (default), `live` = real Claude call |
+| `CLAUDE_THINKING` | `off` / `low` / `medium` (default) / `high` – see [prompts/screening-v2.md](prompts/screening-v2.md) |
 | `SCREENING_START_DATE` | optional: only applications created on/after this date (e.g. `2026-12-01`) |
 | `MAX_PER_RUN` | optional cost guard, default 25 applications per run |
 | `N8N_VERSION` | optional n8n image tag (default pinned in compose: `3.5.6`) |

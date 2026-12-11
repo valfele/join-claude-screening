@@ -2,14 +2,25 @@
 // Terminal: ids, status, recommendation, score, Claude usage only (no CV text, no names).
 // Full results incl. note texts -> data/screening-report-<time>.md (gitignored, local only).
 // Usage: npm run screening
+//        npm run screening -- --reset-test-job   (first deletes the log rows of the TEST job, so its
+//                                                 applications are assessed again – only for the scorecard with tagLabel "Test")
 import fs from 'node:fs';
 import path from 'node:path';
 import { n8n, loadEnv, ROOT } from './lib/n8n.mjs';
-import { WORKFLOW_NAME, LOG_TABLE } from './build-workflow.mjs';
+import { WORKFLOW_NAME, LOG_TABLE, loadScorecards } from './build-workflow.mjs';
 
 loadEnv();
 const wf = (await n8n('GET', `/workflows?name=${encodeURIComponent(WORKFLOW_NAME)}`)).data.find((w) => w.name === WORKFLOW_NAME && !w.isArchived);
 if (!wf) throw new Error(`workflow "${WORKFLOW_NAME}" not found – run npm run deploy first`);
+const tables0 = (await n8n('GET', `/data-tables?filter=${encodeURIComponent(JSON.stringify({ name: LOG_TABLE }))}`)).data;
+const logTable = tables0.find((t) => t.name === LOG_TABLE);
+if (process.argv.includes('--reset-test-job')) {
+  const testJobs = Object.values(loadScorecards()).filter((sc) => sc.tagLabel === 'Test').map((sc) => Number(sc.jobId));
+  if (testJobs.length !== 1) throw new Error('expected exactly one scorecard with tagLabel "Test"');
+  const filter = { type: 'and', filters: [{ columnName: 'jobId', condition: 'eq', value: testJobs[0] }] };
+  await n8n('DELETE', `/data-tables/${logTable.id}/rows/delete?filter=${encodeURIComponent(JSON.stringify(filter))}`);
+  console.log(`Log rows of test job ${testJobs[0]} deleted – its applications will be assessed again.`);
+}
 const started = new Date();
 const { executionId } = await n8n('POST', `/workflows/${wf.id}/run`, {
   runData: {},
@@ -71,5 +82,6 @@ if (thisRun.length) {
     md.push('', '```text', r.noteText || '(keine Notiz)', '```', '');
   }
   fs.writeFileSync(file, md.join('\n'));
+  fs.writeFileSync(file.replace(/\.md$/, '.json'), JSON.stringify(thisRun, null, 2));
   console.log(`Report with note texts: ${path.relative(ROOT, file)}`);
 }

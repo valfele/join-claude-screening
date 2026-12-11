@@ -74,10 +74,10 @@ Claude assesses each criterion with evidence; the score and the recommendation a
 **Request settings**
 
 - Endpoint: Anthropic Messages API (`POST https://api.anthropic.com/v1/messages`), API key from n8n credentials.
-- Model: current Claude Sonnet model (check the [models overview](https://docs.claude.com/en/docs/about-claude/models)); store the model id in a workflow variable and log it per run.
-- `temperature: 0`, `max_tokens: 2000`.
-- Force structured output: one tool `submit_assessment` with the JSON schema below and `tool_choice` set to that tool (or the API's structured-output option, if enabled for the key).
-- Prompt version string (e.g. `screening-v1`) stored with every result.
+- Model: current Claude Sonnet model (check the [models overview](https://docs.claude.com/en/docs/about-claude/models)), currently `claude-sonnet-5-5`; store the model id in a workflow variable and log it per run.
+- Structured output via the API's structured-output option (`output_config.format`, JSON schema below, criterion/flag ids limited to the scorecard). No `temperature` and no forced `tool_choice`: the current Sonnet rejects both (400). Changed with Valentin's approval on 2026-12-11; prompt version `screening-v2`, details in `prompts/screening-v2.md`.
+- Thinking: adaptive thinking at effort `medium` (`CLAUDE_THINKING=medium`, `max_tokens: 16000`); Claude only thinks when it needs to. Test on the test job (2026-12-11, 9 applications × 3 settings): `off`, `medium` and `high` gave the same recommendations except normal run-to-run variance; `medium` produced no thinking at all, `high` thought once; cost ~1.4 cents per application in every setting.
+- Prompt version string (e.g. `screening-v2`) stored with every result.
 
 **Scorecard format (per job, maintained by Valentin)**
 
@@ -122,7 +122,7 @@ Rules:
 
 User message: job title + job description text, the scorecard JSON, the screening answers, the anonymised CV text, then the anonymised cover letter (or a note that there is none), each in its own clearly labelled block. "CV text" in the rules above includes the cover letter.
 
-**Output schema (tool input)**
+**Output schema** (structured output; `maxLength` is not supported there and is checked in code by `validateAssessment`)
 
 ```json
 {
@@ -282,7 +282,7 @@ The build is accepted when all criteria pass on a test job in JOIN with dummy CV
 - [x] Does JOIN offer webhooks for new applications? → No; polling.
 - [ ] Where does n8n store the processing log and scorecards: Data table or Postgres? (developer + IT)
 - [ ] Alert channel: email or Teams? (Valentin)
-- [ ] Which Claude model id and spend limit? (IT)
+- [ ] Which Claude model id and spend limit? (IT) – proposal: `claude-sonnet-5-5`, used in the test runs
 - [x] Cover letter: provided as separate document `COVER_LETTER` → extracted, anonymised and sent like the CV (Valentin, 2026-12-11).
 
 ## Sources

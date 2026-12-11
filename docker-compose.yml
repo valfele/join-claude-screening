@@ -33,8 +33,9 @@ services:
       - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-}
       - JOIN_JOB_IDS=${JOIN_JOB_IDS:-}
       - WRITE_BACK=${WRITE_BACK:-false}
-      - PROMPT_VERSION=${PROMPT_VERSION:-screening-v1}
+      - PROMPT_VERSION=${PROMPT_VERSION:-screening-v2}
       - CLAUDE_MODE=${CLAUDE_MODE:-mock}
+      - CLAUDE_THINKING=${CLAUDE_THINKING:-medium}
       - SCREENING_START_DATE=${SCREENING_START_DATE:-}
       - MAX_PER_RUN=${MAX_PER_RUN:-25}
     volumes:

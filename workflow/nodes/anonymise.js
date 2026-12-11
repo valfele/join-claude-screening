@@ -22,6 +22,7 @@ const base = {
   candidateId: app.candidate.id,
   existingTags: app.candidate.tags || [],
   mode,
+  thinking: mode === 'live' ? String($env.CLAUDE_THINKING || 'off').trim() : '',
   attempt: 1,
 };
 const result = (extra) => [{ json: { ...base, ...extra } }];
@@ -48,6 +49,7 @@ const screeningAnswers = anonymise(formatScreeningAnswers(app.screeningQuestions
 
 const request = buildClaudeRequest({
   model: mode === 'live' ? String($env.ANTHROPIC_MODEL).trim() : 'testmodus',
+  thinking: String($env.CLAUDE_THINKING || 'off').trim(),
   jobTitle: ctx.jobTitle,
   jobDescription: ctx.jobDescription,
   scorecard: ctx.scorecard,

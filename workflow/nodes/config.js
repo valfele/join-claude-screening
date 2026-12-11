@@ -8,6 +8,8 @@ if (!allow.length) throw new Error('JOIN_JOB_IDS ist leer – keine Stelle freig
 const mode = String($env.CLAUDE_MODE || 'mock').trim();
 if (!['mock', 'live'].includes(mode)) throw new Error('CLAUDE_MODE muss "mock" oder "live" sein.');
 if (mode === 'live' && !String($env.ANTHROPIC_MODEL || '').trim()) throw new Error('ANTHROPIC_MODEL fehlt (CLAUDE_MODE=live).');
+const thinking = String($env.CLAUDE_THINKING || 'off').trim();
+if (!['off', 'low', 'medium', 'high'].includes(thinking)) throw new Error('CLAUDE_THINKING muss off, low, medium oder high sein.');
 const start = String($env.SCREENING_START_DATE || '').trim();
 if (start && Number.isNaN(Date.parse(start))) throw new Error('SCREENING_START_DATE ist kein gültiges Datum (z. B. 2026-12-01).');
 

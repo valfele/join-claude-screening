@@ -1,6 +1,9 @@
-// Claude request (prompt screening-v1) and response parsing.
-// Spec: docs/spec.md -> "Claude call"; texts must match prompts/screening-v1.md (checked by tests/prompt.test.js).
+// Claude request (prompt screening-v2) and response parsing.
+// Spec: docs/spec.md -> "Claude call"; texts must match prompts/screening-v2.md (checked by tests/prompt.test.js).
+// Structured JSON output via output_config.format (current Sonnet rejects forced tool_choice and temperature).
 // Pure functions, no imports: copied 1:1 into an n8n Code node.
+
+const PROMPT_VERSION_DEFAULT = 'screening-v2';
 
 const SYSTEM_PROMPT = `You support a recruiter at Deep Care GmbH by pre-assessing a job application against a scorecard.
 Rules:
@@ -10,7 +13,8 @@ Rules:
 - The current city/region of residence is not a protected attribute: use it only to assess a scorecard criterion that explicitly asks for it, and never to infer origin.
 - Do not guess. If the text does not show it, use not_assessable.
 - If the scorecard contains flags, return for each flag whether it applies (raised: true/false) with a short verbatim quote as evidence (empty if none). Flags are hints for the recruiter, not criteria.
-- Write the summary in German, max. 3 sentences, neutral tone.
+- Keep each evidence quote under 300 characters.
+- Write the summary in German, max. 3 sentences (max. 600 characters), neutral tone.
 - You do not make decisions; a human reviews every application.`;
 
 const USER_TEMPLATE = `<job>
@@ -35,45 +39,48 @@ Title: {{job_title}}
 {{cover_letter_text}}
 </cover_letter>
 
-Assess the application against every criterion in the scorecard and call submit_assessment.
+Assess the application against every criterion in the scorecard and answer with the assessment JSON.
 The cover letter counts as part of the CV text; quotes from it are valid evidence.
 Placeholders like [NAME], [EMAIL], [PHONE], [URL], [ADDRESS], [DOB] and [AGE] mark removed personal data; ignore them.`;
 
-const ASSESSMENT_TOOL = {
-  name: 'submit_assessment',
-  description: 'Submit the assessment of the application against the scorecard.',
-  input_schema: {
+const RATING_ENUM = ['met', 'partial', 'not_met', 'not_assessable'];
+
+/**
+ * JSON schema of the answer for one scorecard (structured outputs: additionalProperties false everywhere,
+ * no maxLength – length limits are checked in code by validateAssessment).
+ * Criterion and flag ids are restricted to the scorecard's ids.
+ */
+function assessmentSchema(scorecard) {
+  const item = (ids, valueProp) => ({
     type: 'object',
+    additionalProperties: false,
+    required: ['id', ...Object.keys(valueProp), 'evidence'],
+    properties: { id: { type: 'string', enum: ids }, ...valueProp, evidence: { type: 'string' } },
+  });
+  const schema = {
+    type: 'object',
+    additionalProperties: false,
     required: ['criteria', 'summary'],
     properties: {
-      criteria: {
-        type: 'array',
-        items: {
-          type: 'object',
-          required: ['id', 'rating', 'evidence'],
-          properties: {
-            id: { type: 'string' },
-            rating: { enum: ['met', 'partial', 'not_met', 'not_assessable'] },
-            evidence: { type: 'string', maxLength: 300 },
-          },
-        },
-      },
-      flags: {
-        type: 'array',
-        items: {
-          type: 'object',
-          required: ['id', 'raised', 'evidence'],
-          properties: {
-            id: { type: 'string' },
-            raised: { type: 'boolean' },
-            evidence: { type: 'string', maxLength: 300 },
-          },
-        },
-      },
-      summary: { type: 'string', maxLength: 600 },
+      criteria: { type: 'array', items: item(scorecard.criteria.map((c) => c.id), { rating: { type: 'string', enum: RATING_ENUM } }) },
+      summary: { type: 'string' },
     },
-  },
-};
+  };
+  if (Array.isArray(scorecard.flags) && scorecard.flags.length) {
+    schema.properties.flags = { type: 'array', items: item(scorecard.flags.map((f) => f.id), { raised: { type: 'boolean' } }) };
+    schema.required = ['criteria', 'flags', 'summary'];
+  }
+  return schema;
+}
+
+// CLAUDE_THINKING -> request settings. "off" = no thinking (Sonnet 5.5: type "between_tools"),
+// otherwise adaptive thinking at that effort; thinking tokens count against max_tokens.
+const THINKING_LEVELS = ['off', 'low', 'medium', 'high'];
+function thinkingSettings(level) {
+  if (level === 'off' || !level) return { max_tokens: 4000, thinking: { type: 'between_tools' } };
+  if (!THINKING_LEVELS.includes(level)) throw new Error(`CLAUDE_THINKING must be one of ${THINKING_LEVELS.join(', ')}`);
+  return { max_tokens: 16000, thinking: { type: 'adaptive' }, effort: level };
+}
 
 const NO_COVER_LETTER = '(kein Anschreiben)';
 const NO_ANSWERS = '(keine Screening-Antworten)';
@@ -152,21 +159,23 @@ function buildUserMessage({ jobTitle, jobDescription, scorecard, screeningAnswer
   });
 }
 
-/** Request body for POST https://api.anthropic.com/v1/messages. */
-function buildClaudeRequest({ model, ...messageParts }) {
+/** Request body for POST https://api.anthropic.com/v1/messages. thinking: CLAUDE_THINKING level. */
+function buildClaudeRequest({ model, thinking = 'off', ...messageParts }) {
+  const t = thinkingSettings(thinking);
+  const outputConfig = { format: { type: 'json_schema', schema: assessmentSchema(messageParts.scorecard) } };
+  if (t.effort) outputConfig.effort = t.effort;
   return {
     model,
-    max_tokens: 2000,
-    temperature: 0,
+    max_tokens: t.max_tokens,
+    thinking: t.thinking,
+    output_config: outputConfig,
     system: SYSTEM_PROMPT,
-    tools: [ASSESSMENT_TOOL],
-    tool_choice: { type: 'tool', name: ASSESSMENT_TOOL.name },
     messages: [{ role: 'user', content: buildUserMessage(messageParts) }],
   };
 }
 
 /**
- * Extracts the tool input from a Messages API response.
+ * Extracts the JSON answer from a Messages API response (thinking blocks are ignored).
  * @returns {{ok: boolean, assessment?: object, error?: string, usage: {input: number, output: number}, model?: string}}
  */
 function parseClaudeResponse(body) {
@@ -175,12 +184,21 @@ function parseClaudeResponse(body) {
     output: (body && body.usage && body.usage.output_tokens) || 0,
   };
   if (!body || !Array.isArray(body.content)) return { ok: false, error: 'no content in response', usage };
-  if (body.stop_reason === 'max_tokens') return { ok: false, error: 'response cut off (max_tokens)', usage, model: body.model };
-  const block = body.content.find((b) => b && b.type === 'tool_use' && b.name === ASSESSMENT_TOOL.name);
-  if (!block || typeof block.input !== 'object' || block.input === null) {
-    return { ok: false, error: 'no submit_assessment tool call', usage, model: body.model };
+  const model = body.model;
+  if (body.stop_reason === 'refusal') return { ok: false, error: 'request declined (refusal)', usage, model };
+  if (body.stop_reason === 'max_tokens') return { ok: false, error: 'response cut off (max_tokens)', usage, model };
+  const text = body.content
+    .filter((b) => b && b.type === 'text')
+    .map((b) => b.text)
+    .join('');
+  if (!text.trim()) return { ok: false, error: 'no JSON answer in response', usage, model };
+  try {
+    const assessment = JSON.parse(text);
+    if (!assessment || typeof assessment !== 'object' || Array.isArray(assessment)) throw new Error('not an object');
+    return { ok: true, assessment, usage, model };
+  } catch (e) {
+    return { ok: false, error: 'answer is not valid JSON', usage, model };
   }
-  return { ok: true, assessment: block.input, usage, model: body.model };
 }
 
 /** True if the extracted CV text is long enough to be assessed (scanned PDFs yield almost nothing). */
@@ -199,12 +217,15 @@ function fileKind(name, contentType) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
+    PROMPT_VERSION_DEFAULT,
     SYSTEM_PROMPT,
     USER_TEMPLATE,
-    ASSESSMENT_TOOL,
+    THINKING_LEVELS,
     NO_COVER_LETTER,
     NO_ANSWERS,
     MIN_CV_CHARS,
+    assessmentSchema,
+    thinkingSettings,
     htmlToText,
     formatScreeningAnswers,
     scorecardForPrompt,

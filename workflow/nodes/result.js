@@ -1,5 +1,5 @@
 // Node "Ergebnis bauen": validates Claude's answer, computes score + recommendation in code,
-// builds the note and the tag list. Invalid answer -> one retry, then manual review.
+// builds the note and the tag list. Invalid answer (incl. refusal, cut off) -> one retry, then manual review.
 // HTTP error (e.g. wrong key, 5xx after retries) -> status "error", nothing is written; retried next run.
 // @include src/score.js
 // @include src/note.js
@@ -9,7 +9,7 @@ const prep = $('Anonymisieren + Prompt').item.json;
 const ctx = $('Einzeln verarbeiten').item.json;
 const scorecard = ctx.scorecard;
 const allow = new Set(String($env.JOIN_JOB_IDS || '').split(',').map((s) => s.trim()).filter(Boolean));
-const promptVersion = String($env.PROMPT_VERSION || 'screening-v1').trim();
+const promptVersion = String($env.PROMPT_VERSION || PROMPT_VERSION_DEFAULT).trim();
 const configuredModel = prep.mode === 'live' ? String($env.ANTHROPIC_MODEL || '').trim() : MOCK_MODEL;
 const date = new Date();
 const attempts = Number(ctx.attempts || 0) + 1;
@@ -19,6 +19,7 @@ const base = {
   jobId: prep.jobId,
   candidateId: prep.candidateId,
   mode: prep.mode,
+  thinking: prep.thinking || '',
   promptVersion,
   model: configuredModel,
   inputHash: prep.inputHash || '',

@@ -20,21 +20,31 @@ const allScorecards = fs
 const norm = (s) => s.replace(/\s+/g, ' ').trim();
 const lower = (s) => s.toLocaleLowerCase('de-DE');
 
-test('system prompt, user template and tool match prompts/screening-v1.md', () => {
-  const md = fs.readFileSync(path.join(ROOT, 'prompts', 'screening-v1.md'), 'utf8').replace(/\r\n?/g, '\n');
+test('system prompt, user template and schema match prompts/screening-v2.md', () => {
+  const md = fs.readFileSync(path.join(ROOT, 'prompts', `${P.PROMPT_VERSION_DEFAULT}.md`), 'utf8').replace(/\r\n?/g, '\n');
   const blocks = [...md.matchAll(/```(\w+)\n([\s\S]*?)\n```/g)].map((m) => ({ lang: m[1], body: m[2] }));
   const text = blocks.filter((b) => b.lang === 'text');
   assert.equal(text[0].body, P.SYSTEM_PROMPT, 'system prompt differs');
   assert.equal(text[1].body, P.USER_TEMPLATE, 'user template differs');
-  const tool = JSON.parse(blocks.find((b) => b.lang === 'json').body);
-  assert.deepEqual(tool, P.ASSESSMENT_TOOL, 'tool schema differs');
+  const schema = JSON.parse(blocks.find((b) => b.lang === 'json').body);
+  const sales = allScorecards.find((sc) => sc.tagLabel === 'Sales');
+  assert.deepEqual(schema, P.assessmentSchema(sales), 'schema example differs');
 });
 
-test('request settings per spec: temperature 0, max_tokens 2000, forced tool', () => {
+test('request settings: JSON schema output, no temperature, no forced tool, thinking levels', () => {
   const r = P.buildClaudeRequest({ model: 'm', jobTitle: 'T', jobDescription: 'D', scorecard, screeningAnswers: '', cvText: 'cv', coverLetterText: '' });
-  assert.equal(r.temperature, 0);
-  assert.equal(r.max_tokens, 2000);
-  assert.deepEqual(r.tool_choice, { type: 'tool', name: 'submit_assessment' });
+  assert.equal(r.temperature, undefined);
+  assert.equal(r.tool_choice, undefined);
+  assert.equal(r.tools, undefined);
+  assert.deepEqual(r.thinking, { type: 'between_tools' });
+  assert.equal(r.max_tokens, 4000);
+  assert.equal(r.output_config.format.type, 'json_schema');
+  assert.equal(r.output_config.effort, undefined);
+  const m = P.buildClaudeRequest({ model: 'm', thinking: 'medium', jobTitle: 'T', scorecard, cvText: 'cv' });
+  assert.deepEqual(m.thinking, { type: 'adaptive' });
+  assert.equal(m.output_config.effort, 'medium');
+  assert.equal(m.max_tokens, 16000);
+  assert.throws(() => P.buildClaudeRequest({ model: 'm', thinking: 'max', jobTitle: 'T', scorecard, cvText: 'cv' }));
   assert.equal(r.messages.length, 1);
   const msg = r.messages[0].content;
   assert.match(msg, /<cover_letter>\n\(kein Anschreiben\)\n<\/cover_letter>/);
@@ -77,10 +87,12 @@ test('job description HTML becomes plain text', () => {
   assert.equal(t, 'Wir suchen dich & dein Team.\n\n- B2B\n- SaaS');
 });
 
-test('parseClaudeResponse: tool call ok, missing tool call and cut-off are errors', () => {
-  const ok = P.parseClaudeResponse({ model: 'x', stop_reason: 'tool_use', content: [{ type: 'tool_use', name: 'submit_assessment', input: { a: 1 } }], usage: { input_tokens: 10, output_tokens: 5 } });
+test('parseClaudeResponse: JSON text ok (thinking ignored); no JSON, refusal and cut-off are errors', () => {
+  const ok = P.parseClaudeResponse({ model: 'x', stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: '{"a":1}' }], usage: { input_tokens: 10, output_tokens: 5 } });
   assert.deepEqual(ok, { ok: true, assessment: { a: 1 }, usage: { input: 10, output: 5 }, model: 'x' });
   assert.equal(P.parseClaudeResponse({ content: [{ type: 'text', text: 'hi' }] }).ok, false);
+  assert.equal(P.parseClaudeResponse({ content: [{ type: 'text', text: '[1]' }] }).ok, false);
+  assert.equal(P.parseClaudeResponse({ stop_reason: 'refusal', content: [{ type: 'text', text: '{}' }] }).ok, false);
   assert.equal(P.parseClaudeResponse({ stop_reason: 'max_tokens', content: [] }).ok, false);
   assert.equal(P.parseClaudeResponse(null).ok, false);
 });
@@ -142,4 +154,20 @@ test('test mode: fake response passes validation for every scorecard and fixture
 test('input hash is stable (SHA-256 of anonymised text + scorecard)', () => {
   const h = (s) => crypto.createHash('sha256').update(s).digest('hex');
   assert.equal(h('a' + JSON.stringify(scorecard)), h('a' + JSON.stringify(scorecard)));
+});
+
+test('schema: additionalProperties false everywhere, ids limited to the scorecard, flags only if defined', () => {
+  for (const sc of allScorecards) {
+    const schema = P.assessmentSchema(sc);
+    const walk = (o) => {
+      if (o && typeof o === 'object') {
+        if (o.type === 'object') assert.equal(o.additionalProperties, false);
+        assert.equal(o.maxLength, undefined, 'maxLength is not supported by structured outputs');
+        Object.values(o).forEach(walk);
+      }
+    };
+    walk(schema);
+    assert.deepEqual(schema.properties.criteria.items.properties.id.enum, sc.criteria.map((c) => c.id));
+    assert.equal(Boolean(schema.properties.flags), Boolean(sc.flags && sc.flags.length));
+  }
 });
