@@ -82,7 +82,8 @@ for (const { meta } of loadFixtures()) {
       firstName: meta.firstName,
       lastName: meta.lastName,
       email: meta.email,
-      phoneNumber: meta.phone,
+      // JOIN only accepts international format: "0221 4710123" -> "+49 221 4710123"
+      phoneNumber: meta.phone.replace(/^0(?!0)/, '+49 '),
       countryCode: meta.lang === 'en' && meta.city === 'London' ? 'GB' : 'DE',
     },
     documents: [{ type: 'CV', name: file, data: fs.readFileSync(path.join(FILES, file)).toString('base64') }],
