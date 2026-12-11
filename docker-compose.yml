@@ -1,0 +1,36 @@
+# Local n8n for the JOIN x Claude screening prototype.
+# Start: docker compose up -d   ->  http://localhost:5678
+services:
+  n8n:
+    image: n8nio/n8n:${N8N_VERSION:-3.5.6}
+    container_name: join-screening-n8n
+    restart: unless-stopped
+    ports:
+      # Only reachable from this computer, not from the network.
+      - "127.0.0.1:5678:5678"
+    environment:
+      # Time zone (schedule trigger + timestamps)
+      - GENERIC_TIMEZONE=Europe/Berlin
+      - TZ=Europe/Berlin
+      # No telemetry / phoning home
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_VERSION_NOTIFICATIONS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      - N8N_HIRING_BANNER_ENABLED=false
+      # Execution data contains CV text -> keep as little as possible, max. 14 days
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=none
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=336
+      # Public REST API (used by Claude Code to manage workflows)
+      - N8N_PUBLIC_API_DISABLED=false
+      # Non-secret workflow settings from .env (secrets are NOT passed in here;
+      # API keys live only in n8n credentials).
+      - ANTHROPIC_MODEL=${ANTHROPIC_MODEL:-}
+      - JOIN_JOB_IDS=${JOIN_JOB_IDS:-}
+      - WRITE_BACK=${WRITE_BACK:-false}
+      - PROMPT_VERSION=${PROMPT_VERSION:-screening-v1}
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+volumes:
+  n8n_data:
