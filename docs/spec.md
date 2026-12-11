@@ -57,12 +57,13 @@ Claude only ever receives plain text with personal identifiers replaced by place
 | Email addresses | Regex | `[EMAIL]` |
 | Phone numbers | Regex for international and German formats | `[PHONE]` |
 | URLs (LinkedIn, personal sites, GitHub) | Regex | `[URL]` |
-| Street address, postcode + city of residence | Regex for German postcodes + street patterns | `[ADDRESS]` |
+| Street, house number and postcode (city/region of residence is **kept**) | Regex for street patterns + house numbers and German postcodes; the city/region name stays in the text, e.g. "Musterstraße 12, 70173 Stuttgart" → "[ADDRESS] Stuttgart" | `[ADDRESS]` |
 | Date of birth, age, place of birth | Regex for dates near "geb.", "born", "Geburtsdatum", "Alter", "age" | `[DOB]` / `[AGE]` |
 | Photo | Not applicable — only extracted text is sent | — |
 | Marital status, nationality, religion, gender markers | Remove lines with keywords ("Familienstand", "Staatsangehörigkeit", "Religion", "Nationality", etc.) | line removed |
 
 - Keep employer names, job titles, dates of employment, education and skills — they are what the scorecard evaluates.
+- Keep the city/region of residence: scorecards may contain a NICE criterion on region of residence. Place of birth is still removed (`[DOB]` rule above).
 - Unit-test the code node with at least 10 dummy CVs (DE + EN); every test asserts that no known name, email or phone survives.
 - Residual risk (e.g. a name inside a company email signature) is accepted and documented; the prompt also tells Claude to ignore any personal attributes.
 
@@ -101,6 +102,7 @@ Rules:
 - Assess ONLY the criteria in the scorecard, using ONLY the CV text and screening answers provided.
 - For each criterion return: met | partial | not_met | not_assessable, plus a short verbatim quote from the CV as evidence (empty if none).
 - Never infer or use age, gender, origin, nationality, religion, disability, family status, appearance or any other protected attribute. Ignore such information if present.
+- The current city/region of residence is not a protected attribute: use it only to assess a scorecard criterion that explicitly asks for it, and never to infer origin.
 - Do not guess. If the text does not show it, use not_assessable.
 - Write the summary in German, max. 3 sentences, neutral tone.
 - You do not make decisions; a human reviews every application.
