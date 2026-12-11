@@ -14,6 +14,10 @@ function validateScorecard(scorecard) {
   const errors = [];
   if (!scorecard || typeof scorecard !== 'object') return ['scorecard missing'];
   if (!scorecard.jobId) errors.push('jobId missing');
+  if (!scorecard.jobTitle) errors.push('jobTitle missing');
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} -]*$/u.test(scorecard.tagLabel || '')) {
+    errors.push('tagLabel missing or invalid (letters, digits, spaces, hyphens)');
+  }
   if (!Array.isArray(scorecard.criteria) || scorecard.criteria.length === 0) {
     errors.push('criteria missing');
     return errors;

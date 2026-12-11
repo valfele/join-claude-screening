@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildNote, buildManualReviewNote, kiTag, mergeTags, formatDate } = require('../src/note');
+const { buildNote, buildManualReviewNote, kiTag, tagsFor, mergeTags, formatDate, NOTE_MAX_LENGTH } = require('../src/note');
 const { computeScore } = require('../src/score');
 const scorecard = require('../scorecards/test-sales-manager.json');
 
@@ -30,6 +30,7 @@ test('note matches the format from the spec', () => {
 
   const expected = [
     'KI-Vorabeinschätzung (screening-v1, claude-sonnet-test, 11.12.2026)',
+    'Stelle: Senior Sales Manager (m/w/d) – Testjob',
     'Empfehlung: Unsicher · Score: 78/100',
     'Zusammenfassung: Langjährige Erfahrung im B2B-SaaS-Vertrieb. Keine Angabe zu Deutschkenntnissen auf C1-Niveau.',
     '',
@@ -64,6 +65,7 @@ test('manual review note', () => {
     note,
     [
       'KI-Vorabeinschätzung (screening-v1, claude-sonnet-test, 11.12.2026)',
+      'Stelle: Senior Sales Manager (m/w/d) – Testjob',
       'Empfehlung: keine – bitte manuell prüfen',
       'Grund: Aus dem Lebenslauf ließ sich kein Text auslesen (z. B. eingescannte PDF oder Bild).',
       '',
@@ -72,16 +74,55 @@ test('manual review note', () => {
   );
 });
 
-test('KI tags', () => {
-  assert.equal(kiTag('Ja'), 'KI: Ja');
-  assert.equal(kiTag('Unsicher'), 'KI: Unsicher');
-  assert.equal(kiTag('Nein'), 'KI: Nein');
-  assert.equal(kiTag('manual_review'), 'KI: manual review');
-  assert.throws(() => kiTag('Vielleicht'));
+test('KI tags carry the job label', () => {
+  assert.equal(kiTag('Ja', scorecard), 'KI Test: Ja');
+  assert.equal(kiTag('Unsicher', scorecard), 'KI Test: Unsicher');
+  assert.equal(kiTag('Nein', scorecard), 'KI Test: Nein');
+  assert.equal(kiTag('manual_review', scorecard), 'KI Test: manual review');
+  assert.throws(() => kiTag('Vielleicht', scorecard));
+  assert.throws(() => kiTag('Ja', {}));
+  assert.deepEqual(tagsFor('Ja', scorecard), ['KI Test: Ja']);
 });
 
-test('mergeTags replaces previous KI tag and keeps all other tags', () => {
-  assert.deepEqual(mergeTags(['Top', 'KI: Nein', 'Remote'], 'KI: Ja'), ['Top', 'Remote', 'KI: Ja']);
-  assert.deepEqual(mergeTags([], 'KI: Unsicher'), ['KI: Unsicher']);
-  assert.deepEqual(mergeTags(undefined, 'KI: Ja'), ['KI: Ja']);
+test('mergeTags replaces only this job\'s KI tag, keeps manual tags and other jobs\' KI tags', () => {
+  const senior = { tagLabel: 'Senior', flags: [{ tag: 'KI-Hinweis: Eher Sales Manager' }] };
+  const sales = { tagLabel: 'Sales', flags: [{ tag: 'KI-Hinweis: Erfahren – auch für Senior prüfen' }] };
+  // candidate applied to both jobs and has been assessed for both
+  const existing = ['Top', 'KI Sales: Ja', 'KI Senior: Nein', 'KI-Hinweis: Eher Sales Manager', 'Remote'];
+  // re-assessment of the senior job: Unsicher, flag no longer raised
+  assert.deepEqual(mergeTags(existing, ['KI Senior: Unsicher'], senior), ['Top', 'KI Sales: Ja', 'Remote', 'KI Senior: Unsicher']);
+  // re-assessment of the sales job leaves the senior tags alone
+  assert.deepEqual(mergeTags(existing, ['KI Sales: Nein'], sales), [
+    'Top',
+    'KI Senior: Nein',
+    'KI-Hinweis: Eher Sales Manager',
+    'Remote',
+    'KI Sales: Nein',
+  ]);
+  // case-insensitive, no duplicates, empty input
+  assert.deepEqual(mergeTags(['ki senior: ja'], ['KI Senior: Ja', 'KI Senior: Ja'], senior), ['KI Senior: Ja']);
+  assert.deepEqual(mergeTags(undefined, 'KI Senior: Ja', senior), ['KI Senior: Ja']);
+});
+
+test('evidence in the note is shortened to 100 characters', () => {
+  const long = { ...assessment, criteria: assessment.criteria.map((c) => ({ ...c, evidence: c.evidence ? 'x'.repeat(300) : '' })) };
+  const note = buildNote({ ...base, assessment: long, result: computeScore(scorecard, long) });
+  const line = note.split('\n').find((l) => l.startsWith('✔ B2B'));
+  assert.equal(line, `✔ B2B-Neukundenvertrieb >= 3 Jahre (MUST, x3): erfüllt – "${'x'.repeat(99)}…"`);
+});
+
+test('note stays within JOIN\'s 2,500 characters even in the worst case', () => {
+  const big = require('../scorecards/sales-manager-digital-health.json'); // 13 criteria + flag
+  const worst = {
+    summary: 'z'.repeat(600),
+    criteria: big.criteria.map((c) => ({ id: c.id, rating: 'partial', evidence: 'y'.repeat(300) })),
+    flags: big.flags.map((f) => ({ id: f.id, raised: true, evidence: 'w'.repeat(300) })),
+  };
+  const flags = big.flags.map((f) => ({ ...f, evidence: 'w'.repeat(300), neverReject: true }));
+  const note = buildNote({ ...base, scorecard: big, assessment: worst, result: computeScore(big, worst), flags });
+  assert.ok(note.length <= NOTE_MAX_LENGTH, `note has ${note.length} characters`);
+  assert.ok(note.endsWith('Die Entscheidung trifft ein Mensch.'));
+  assert.match(note, /Stelle: Sales Manager Digital Health \(m\/w\/d\)/);
+  // all criteria are still listed
+  for (const c of big.criteria) assert.ok(note.includes(c.title), c.title);
 });

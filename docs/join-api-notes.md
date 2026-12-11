@@ -29,7 +29,7 @@ Verified live: token valid on v3 and v2, rate-limit headers present (600 / 100).
 | Screening answers | contained in the application (`screeningQuestions`) – no extra endpoint | ✔ verified live |
 | CV download | `documents[].url` in the application: pre-signed Google Cloud Storage URL, **valid 1 hour**, plain GET **without** the JOIN token (never send the token to the storage host); re-read the application for a fresh URL | ✔ host verified live, download not tested (no real files downloaded) |
 | Create candidate note | `POST /v3/candidates/{candidateId}/notes` body `{ "content": "<text>" }` → `201` | docs only (write – tested in phase 5 on the test job) |
-| Set tags | **not available in v3** – see "Tags" below | ⚠ decision needed |
+| Set tags | v3: not available. v2: `PUT https://api.join.com/v2/applications/{id}/tags` – see "Tags" below | docs only (write – tested in phase 5) |
 
 Endpoints the workflow must **never** call (change stages, reject, delete, email): `PUT /v3/applications/{id}/stage`, `POST /v3/applications/{id}/reject`, `…/unreject`, `DELETE /v3/candidates/{id}`, `DELETE /v3/candidates/{id}/notes/{noteId}`, `POST /v3/applications`, `POST /v3/interviews`, `PATCH /v3/jobs/{id}`.
 
@@ -99,9 +99,9 @@ Endpoints the workflow must **never** call (change stages, reject, delete, email
 - v2 is still served and the company token works there (verified with a read), but v3 is the current version and v2 may be retired; no sunset date is announced in the docs.
 - Because tags sit on the candidate, a person who applied to both jobs would get `KI:` tags from both assessments – the spec rule "exactly one `KI:` tag, replace previous" would then overwrite the other job's result.
 
-→ Decision for Valentin, see phase 3 summary.
+**Decision (Valentin, 2026-12-11):** use the v2 tag endpoint with a job label in the tag (`KI Senior: Ja`, `KI Sales: Unsicher`); each assessment replaces only its own job's tags. If v2 is retired, only the note is written. See spec → "Write-back to JOIN".
 
-## Other consequences for the spec
+## Other consequences for the spec (all decided 2026-12-11 and in the spec)
 
 1. **Note length:** with 11–13 criteria and evidence up to 300 characters, a note can exceed the 2,500-character limit → evidence in the note must be shortened (the full evidence stays in the processing log).
 2. **Note per candidate:** a candidate with two applications gets two notes on the same profile → the note must name the job.

@@ -8,11 +8,12 @@ const RATING_LINE = {
   not_assessable: { symbol: '?', label: 'nicht beurteilbar' },
 };
 
-const KI_TAGS = {
-  Ja: 'KI: Ja',
-  Unsicher: 'KI: Unsicher',
-  Nein: 'KI: Nein',
-  manual_review: 'KI: manual review',
+// Tag suffix per recommendation; full tag = "KI <tagLabel>: <suffix>", e.g. "KI Senior: Ja"
+const KI_TAG_SUFFIX = {
+  Ja: 'Ja',
+  Unsicher: 'Unsicher',
+  Nein: 'Nein',
+  manual_review: 'manual review',
 };
 
 const MANUAL_REVIEW_REASONS = {
@@ -26,6 +27,11 @@ const MANUAL_REVIEW_REASONS = {
 
 const FOOTER = 'Hinweis: Automatisch erstellte Empfehlung. Die Entscheidung trifft ein Mensch.';
 
+// JOIN limit for candidate notes
+const NOTE_MAX_LENGTH = 2500;
+// Evidence length in the note; shortened further if the note would exceed the JOIN limit
+const EVIDENCE_LENGTHS = [100, 50, 0];
+
 // "11.12.2026" in Berlin time
 function formatDate(date) {
   return new Intl.DateTimeFormat('de-DE', {
@@ -36,22 +42,26 @@ function formatDate(date) {
   }).format(date instanceof Date ? date : new Date(date));
 }
 
-function header({ promptVersion, model, date, reassessment }) {
+function header({ promptVersion, model, date, reassessment, jobTitle }) {
   const title = reassessment ? 'KI-Vorabeinschätzung – Neubewertung' : 'KI-Vorabeinschätzung';
-  return `${title} (${promptVersion}, ${model}, ${formatDate(date)})`;
+  return [`${title} (${promptVersion}, ${model}, ${formatDate(date)})`, `Stelle: ${jobTitle}`];
 }
 
-// Evidence on one line, without quotes that would break the "…" wrapper.
-function cleanEvidence(s) {
-  return String(s || '')
+// Evidence on one line, without quotes that would break the "…" wrapper, at most maxLength characters.
+function cleanEvidence(s, maxLength) {
+  const text = String(s || '')
     .replace(/\s+/g, ' ')
     .replace(/["“”„]/g, "'")
     .trim();
+  if (maxLength === 0) return '';
+  return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
 }
+
+const withEvidence = (text, evidence) => (evidence ? `${text} – "${evidence}"` : text);
 
 /**
  * @param {object} p
- * @param {object} p.scorecard     scorecard of the job
+ * @param {object} p.scorecard     scorecard of the job (jobTitle, criteria)
  * @param {object} p.assessment    validated Claude output { criteria, summary }
  * @param {object} p.result        computeScore() result { score, recommendation }
  * @param {string} p.promptVersion e.g. "screening-v1"
@@ -59,44 +69,52 @@ function cleanEvidence(s) {
  * @param {Date|string} p.date     time of the assessment
  * @param {boolean} [p.reassessment] true for a re-assessment on demand
  * @param {Array} [p.flags]        raisedFlags() result; shown as "Hinweise" block
- * @returns {string} plain-text note
+ * @returns {string} plain-text note, at most 2,500 characters (JOIN limit)
  */
 function buildNote({ scorecard, assessment, result, promptVersion, model, date, reassessment = false, flags = [] }) {
   const byId = {};
   for (const item of assessment.criteria) byId[item.id] = item;
 
-  const lines = [
-    header({ promptVersion, model, date, reassessment }),
-    `Empfehlung: ${result.recommendation} · Score: ${result.score}/100`,
-    `Zusammenfassung: ${String(assessment.summary).replace(/\s+/g, ' ').trim()}`,
-    '',
-    'Kriterien:',
-  ];
-  for (const c of scorecard.criteria) {
-    const item = byId[c.id];
-    const { symbol, label } = RATING_LINE[item.rating];
-    const evidence = cleanEvidence(item.evidence);
-    lines.push(`${symbol} ${c.title} (${c.type}, x${c.weight}): ${label}${evidence ? ` – "${evidence}"` : ''}`);
-  }
-  if (flags.length > 0) {
-    lines.push('', 'Hinweise:');
-    for (const f of flags) {
-      const evidence = cleanEvidence(f.evidence);
-      lines.push(`⚑ ${f.title}${evidence ? ` – "${evidence}"` : ''}`);
-      if (f.neverReject) lines.push('  → Die Empfehlung bezieht sich nur auf diese Stelle.');
+  const build = (maxEvidence) => {
+    const lines = [
+      ...header({ promptVersion, model, date, reassessment, jobTitle: scorecard.jobTitle }),
+      `Empfehlung: ${result.recommendation} · Score: ${result.score}/100`,
+      `Zusammenfassung: ${String(assessment.summary).replace(/\s+/g, ' ').trim()}`,
+      '',
+      'Kriterien:',
+    ];
+    for (const c of scorecard.criteria) {
+      const item = byId[c.id];
+      const { symbol, label } = RATING_LINE[item.rating];
+      lines.push(withEvidence(`${symbol} ${c.title} (${c.type}, x${c.weight}): ${label}`, cleanEvidence(item.evidence, maxEvidence)));
     }
+    if (flags.length > 0) {
+      lines.push('', 'Hinweise:');
+      for (const f of flags) {
+        lines.push(withEvidence(`⚑ ${f.title}`, cleanEvidence(f.evidence, maxEvidence)));
+        if (f.neverReject) lines.push('  → Die Empfehlung bezieht sich nur auf diese Stelle.');
+      }
+    }
+    lines.push('', FOOTER);
+    return lines.join('\n');
+  };
+
+  let note = '';
+  for (const maxEvidence of EVIDENCE_LENGTHS) {
+    note = build(maxEvidence);
+    if (note.length <= NOTE_MAX_LENGTH) return note;
   }
-  lines.push('', FOOTER);
-  return lines.join('\n');
+  // Last resort (only with extreme scorecards): hard cut, footer kept.
+  return `${note.slice(0, NOTE_MAX_LENGTH - FOOTER.length - 3)}…\n\n${FOOTER}`;
 }
 
 /**
- * Note for applications that end in "KI: manual review" (no CV, no text, Claude error, ...).
- * @param {object} p { reason: key of MANUAL_REVIEW_REASONS, promptVersion, model, date }
+ * Note for applications that end in "KI <label>: manual review" (no CV, no text, Claude error, ...).
+ * @param {object} p { scorecard, reason: key of MANUAL_REVIEW_REASONS, promptVersion, model, date }
  */
-function buildManualReviewNote({ reason, promptVersion, model, date }) {
+function buildManualReviewNote({ scorecard, reason, promptVersion, model, date }) {
   return [
-    header({ promptVersion, model, date }),
+    ...header({ promptVersion, model, date, jobTitle: scorecard.jobTitle }),
     'Empfehlung: keine – bitte manuell prüfen',
     `Grund: ${MANUAL_REVIEW_REASONS[reason] || 'Unbekannter Fehler.'}`,
     '',
@@ -104,30 +122,47 @@ function buildManualReviewNote({ reason, promptVersion, model, date }) {
   ].join('\n');
 }
 
-/** Tag for a recommendation ("Ja" | "Unsicher" | "Nein") or "manual_review". */
-function kiTag(recommendation) {
-  const tag = KI_TAGS[recommendation];
-  if (!tag) throw new Error(`unknown recommendation: ${recommendation}`);
-  return tag;
+/** "KI <tagLabel>: <Ja|Unsicher|Nein|manual review>" for recommendation "Ja" | "Unsicher" | "Nein" | "manual_review". */
+function kiTag(recommendation, scorecard) {
+  const suffix = KI_TAG_SUFFIX[recommendation];
+  if (!suffix) throw new Error(`unknown recommendation: ${recommendation}`);
+  if (!scorecard || !scorecard.tagLabel) throw new Error('scorecard.tagLabel missing');
+  return `KI ${scorecard.tagLabel}: ${suffix}`;
+}
+
+/** All tags to set for an assessment: the job's KI tag plus one KI-Hinweis tag per raised flag. */
+function tagsFor(recommendation, scorecard, flags = []) {
+  return [kiTag(recommendation, scorecard), ...flags.map((f) => f.tag)];
 }
 
 /**
- * Replaces all previous "KI:" and "KI-Hinweis:" tags with the new ones, keeps all other tags.
- * @param {string[]} existingTags tags currently set in JOIN
- * @param {string|string[]} newTags the KI tag, optionally followed by KI-Hinweis tags
+ * Replaces this job's previous tags ("KI <tagLabel>: …" and the job's flag tags) with the new ones.
+ * Keeps all other tags: manual tags and other jobs' KI tags.
+ * @param {string[]} existingTags tags currently set on the candidate in JOIN
+ * @param {string|string[]} newTags tagsFor() result
+ * @param {object} scorecard the job's scorecard (tagLabel, flags)
  */
-function mergeTags(existingTags, newTags) {
-  const isOurs = (t) => /^KI(?:-Hinweis)?:/i.test(String(t).trim());
-  const others = (existingTags || []).filter((t) => !isOurs(t));
+function mergeTags(existingTags, newTags, scorecard) {
+  const prefix = `ki ${String(scorecard.tagLabel).toLowerCase()}:`;
+  const flagTags = new Set((scorecard.flags || []).map((f) => String(f.tag).trim().toLowerCase()));
+  const isThisJobs = (t) => {
+    const s = String(t).trim().toLowerCase();
+    return s.startsWith(prefix) || flagTags.has(s);
+  };
+  const others = (existingTags || []).filter((t) => !isThisJobs(t));
   const add = [].concat(newTags).filter(Boolean);
   return [...others, ...add.filter((t, i) => add.indexOf(t) === i)];
 }
 
-/** All tags to set for an assessment: the KI tag plus one KI-Hinweis tag per raised flag. */
-function tagsFor(recommendation, flags = []) {
-  return [kiTag(recommendation), ...flags.map((f) => f.tag)];
-}
-
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { buildNote, buildManualReviewNote, kiTag, tagsFor, mergeTags, formatDate, MANUAL_REVIEW_REASONS };
+  module.exports = {
+    buildNote,
+    buildManualReviewNote,
+    kiTag,
+    tagsFor,
+    mergeTags,
+    formatDate,
+    MANUAL_REVIEW_REASONS,
+    NOTE_MAX_LENGTH,
+  };
 }

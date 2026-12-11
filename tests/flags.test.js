@@ -42,14 +42,14 @@ test('raised flag -> KI-Hinweis tag in addition to the KI tag', () => {
       evidence: '2 Jahre Inside Sales',
     },
   ]);
-  assert.deepEqual(tagsFor('Nein', flags), ['KI: Nein', 'KI-Hinweis: Eher Sales Manager']);
+  assert.deepEqual(tagsFor('Nein', senior, flags), ['KI Senior: Nein', 'KI-Hinweis: Eher Sales Manager']);
 });
 
 test('flag not raised -> no hint tag, no Hinweise block', () => {
   const assessment = seniorAssessment({}, false);
   const flags = raisedFlags(senior, assessment);
   assert.deepEqual(flags, []);
-  assert.deepEqual(tagsFor('Ja', flags), ['KI: Ja']);
+  assert.deepEqual(tagsFor('Ja', senior, flags), ['KI Senior: Ja']);
   const note = buildNote({
     scorecard: senior,
     assessment,
@@ -95,16 +95,15 @@ test('flag without neverReject has no "nur auf diese Stelle" line', () => {
   assert.doesNotMatch(note, /nur auf diese Stelle/);
 });
 
-test('re-run replaces previous KI and KI-Hinweis tags, keeps other tags', () => {
-  const existing = ['Top', 'KI: Nein', 'KI-Hinweis: Eher Sales Manager', 'Remote'];
-  assert.deepEqual(mergeTags(existing, ['KI: Ja']), ['Top', 'Remote', 'KI: Ja']);
-  assert.deepEqual(mergeTags(existing, ['KI: Nein', 'KI-Hinweis: Eher Sales Manager']), [
+test('re-run replaces this job\'s KI and KI-Hinweis tags, keeps other tags', () => {
+  const existing = ['Top', 'KI Senior: Nein', 'KI-Hinweis: Eher Sales Manager', 'Remote'];
+  assert.deepEqual(mergeTags(existing, ['KI Senior: Ja'], senior), ['Top', 'Remote', 'KI Senior: Ja']);
+  assert.deepEqual(mergeTags(existing, tagsFor('Nein', senior, raisedFlags(senior, seniorAssessment({}, true))), senior), [
     'Top',
     'Remote',
-    'KI: Nein',
+    'KI Senior: Nein',
     'KI-Hinweis: Eher Sales Manager',
   ]);
-  assert.deepEqual(mergeTags([], ['KI: Ja', 'KI: Ja']), ['KI: Ja']);
 });
 
 test('validateAssessment checks flags against the scorecard', () => {

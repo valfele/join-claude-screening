@@ -1,6 +1,7 @@
 {
   "jobId": "TEST-JOB-ID",
   "jobTitle": "Senior Sales Manager (m/w/d) – Testjob",
+  "tagLabel": "Test",
   "criteria": [
     {
       "id": "b2b-sales",
@@ -45,5 +46,8 @@
       "description": "Der Lebenslauf oder die Antworten nennen ausdrücklich ein laufendes nachvertragliches Wettbewerbsverbot für unseren Markt."
     }
   ],
-  "thresholds": { "yes": 70, "unsure": 40 }
+  "thresholds": {
+    "yes": 70,
+    "unsure": 40
+  }
 }

@@ -19,7 +19,7 @@ JOIN (new application) -> Poll + download (CV + screening answers) -> Extract te
 Human decides in JOIN <- Write back (note + tag) <- Validate + score <- Claude API <--+
 ```
 
-Everything runs inside one n8n workflow; Claude is called from it via the Anthropic API, so there is no extra server. Only anonymised text leaves n8n for Claude; any failure tags the application `KI: manual review` instead of guessing.
+Everything runs inside one n8n workflow; Claude is called from it via the Anthropic API, so there is no extra server. Only anonymised text leaves n8n for Claude; any failure tags the application `KI <label>: manual review` instead of guessing.
 
 ## Prerequisites & credentials
 
@@ -40,10 +40,10 @@ One workflow, nine steps; each application is processed independently so one fai
 1. **Schedule trigger** — every 15 minutes, weekdays 07:00–20:00 (configurable).
 2. **List new applications** — JOIN "List applications", paginated, filtered to active screening-enabled jobs and created since the last successful run (cursor stored in n8n static data or a Data table).
 3. **Skip processed** — drop application ids already in the processing log (idempotency, see "Reliability").
-4. **Load details** — per application: candidate (name, email, phone — needed only for anonymisation), screening-question answers, job id, and the CV attachment (download via the attachment endpoint).
-5. **Extract text** — n8n *Extract from File* for PDF; DOCX via a converter or code node. No extractable text (scanned PDF, image) → tag `KI: manual review`, stop.
-6. **Anonymise** — code node, see "Anonymisation". Output: CV text + answers without personal identifiers.
-7. **Call Claude** — HTTP Request (or n8n Anthropic node) to the Messages API with system prompt, scorecard, job text and anonymised CV; structured JSON output, see "Claude call".
+4. **Load details** — per application (all contained in the application record, see `docs/join-api-notes.md`): candidate (name, email, phone — needed only for anonymisation), screening-question answers, job id, and the CV and cover letter (if any; documents of type `CV` / `COVER_LETTER`, downloaded via their pre-signed URLs, valid 1 hour).
+5. **Extract text** — n8n *Extract from File* for PDF; DOCX via a converter or code node; same for the cover letter. No CV or no extractable CV text (scanned PDF, image) → tag `KI <label>: manual review`, stop. A cover letter without extractable text is skipped (no manual review).
+6. **Anonymise** — code node, see "Anonymisation". Output: CV text, cover letter text + answers without personal identifiers.
+7. **Call Claude** — HTTP Request (or n8n Anthropic node) to the Messages API with system prompt, scorecard, job text, anonymised CV and anonymised cover letter; structured JSON output, see "Claude call".
 8. **Validate + score** — validate JSON against the schema; compute score and recommendation in code (not by Claude), see "Claude call".
 9. **Write back + log** — create candidate note, set tag, append to processing log, see "Write-back to JOIN".
 
@@ -86,6 +86,7 @@ Claude assesses each criterion with evidence; the score and the recommendation a
   "jobId": "<JOIN job id>",
   "jobSlug": "senior-sales-manager",
   "jobTitle": "Senior Sales Manager (m/w/d)",
+  "tagLabel": "Senior",
   "criteria": [
     { "id": "b2b-sales", "type": "MUST", "weight": 3, "title": "B2B sales >= 3 years", "description": "Proven B2B new-business sales, ideally subscription/SaaS.", "source": "cv" },
     { "id": "market", "type": "NICE", "weight": 2, "title": "Corporate wellbeing / occupational health market", "description": "Experience with providers such as Egym Wellpass, Hansefit or similar.", "source": "cv" },
@@ -99,6 +100,7 @@ Claude assesses each criterion with evidence; the score and the recommendation a
 ```
 
 - One file per job in `scorecards/<jobSlug>.json`.
+- `tagLabel`: short, unique name of the job used in the tags (e.g. `Senior`, `Sales`); letters, digits, spaces and hyphens only.
 - `source` (optional): `cv` = assessed from CV text, `form` = from the screening answers. Informational for Claude; both texts are always sent.
 - `thresholds` are set **per job** and can be changed by Valentin at any time (edit the scorecard, then redeploy it to n8n); 70 / 40 are only the default for new scorecards. `yes` must be >= `unsure`. A change applies to new assessments only; existing ones change only through a re-assessment (see "Reliability").
 - `flags` (optional): additional hints that do **not** affect score or recommendation (see "Flags").
@@ -118,7 +120,7 @@ Rules:
 - You do not make decisions; a human reviews every application.
 ```
 
-User message: job title + job description text, the scorecard JSON, the screening answers, then the anonymised CV text, each in its own clearly labelled block.
+User message: job title + job description text, the scorecard JSON, the screening answers, the anonymised CV text, then the anonymised cover letter (or a note that there is none), each in its own clearly labelled block. "CV text" in the rules above includes the cover letter.
 
 **Output schema (tool input)**
 
@@ -168,28 +170,34 @@ User message: job title + job description text, the scorecard JSON, the screenin
 **Flags**
 
 - A flag is a hint for the recruiter, e.g. "applicant fits the other job better" or "check for the senior role too". It never changes score or recommendation.
-- Each raised flag adds its `tag` (prefix `KI-Hinweis:`) and a line in the note. A flag that is not raised adds nothing.
+- Each raised flag adds its `tag` (prefix `KI-Hinweis:`, text names the job it points to) and a line in the note. A flag that is not raised adds nothing.
 - `neverReject: true` means: the recommendation stays as computed (it may be **Nein** for this job), but the hint tag is always set when the flag is raised, so the application is not overlooked for the other role. The note states that the recommendation refers to this job only.
-- Flags are only evaluated when Claude returned a valid assessment; on `KI: manual review` no hint tags are set.
+- Flags are only evaluated when Claude returned a valid assessment; on `KI <label>: manual review` no hint tags are set.
 
 ## Write-back to JOIN
 
-Each assessed application gets exactly one note, exactly one `KI:` tag and zero or more `KI-Hinweis:` tags (one per raised flag); nothing else in JOIN is changed.
+Each assessed application gets exactly one note, exactly one `KI <label>:` tag for its job and zero or more `KI-Hinweis:` tags (one per raised flag); nothing else in JOIN is changed.
 
-**Tags** (replace any previous `KI:` and `KI-Hinweis:` tags on re-run; keep all other tags)
+In JOIN, notes and tags belong to the **candidate**, not to the application. A candidate who applied to two jobs therefore gets one note and one `KI <label>:` tag per job; the job label keeps them apart.
+
+**Tags** (`<label>` = the scorecard's `tagLabel`)
 
 | Tag | When |
 | --- | --- |
-| `KI: Ja` | Recommendation Ja |
-| `KI: Unsicher` | Recommendation Unsicher |
-| `KI: Nein` | Recommendation Nein |
-| `KI: manual review` | No CV, no extractable text, Claude/JSON error after retries |
-| `KI-Hinweis: <text>` | A scorecard flag is raised (text from the flag's `tag`); in addition to the `KI:` tag |
+| `KI <label>: Ja` | Recommendation Ja, e.g. `KI Senior: Ja` |
+| `KI <label>: Unsicher` | Recommendation Unsicher |
+| `KI <label>: Nein` | Recommendation Nein |
+| `KI <label>: manual review` | No CV, no extractable CV text, Claude/JSON error after retries |
+| `KI-Hinweis: <text>` | A scorecard flag is raised (text from the flag's `tag`); in addition to the `KI <label>:` tag |
+
+- On (re-)assessment of a job, replace only that job's tags: every tag starting with `KI <label>:` and every flag tag of that job's scorecard. All other tags (manual tags, other jobs' KI tags) stay.
+- API: JOIN v3 cannot set tags. Tags are set with the v2 endpoint `PUT https://api.join.com/v2/applications/{id}/tags` (body `{ "tags": [...] }`, full list), which in JOIN acts on the candidate. Read the current tags from the v3 application (`candidate.tags`) right before writing, merge, then send the full list. If v2 is retired, the workflow writes the note only and alerts (results remain in the note).
 
 **Note** (candidate note via JOIN "Create a candidate note"; German, plain text)
 
 ```text
 KI-Vorabeinschätzung (screening-v1, <model id>, <date>)
+Stelle: <jobTitle>
 Empfehlung: Ja | Unsicher | Nein · Score: 78/100
 Zusammenfassung: <summary>
 
@@ -209,7 +217,8 @@ Hinweis: Automatisch erstellte Empfehlung. Die Entscheidung trifft ein Mensch.
 - The "Hinweise" block appears only if at least one flag is raised; the "→ … nur auf diese Stelle" line only for flags with `neverReject: true`.
 
 - Notes must not contain the anonymised CV text or the raw prompt.
-- Tag endpoint: verify in the JOIN API reference whether tags are set on the candidate or the application (third-party connectors list a candidate tag update).
+- JOIN limits: max. 2,500 characters per note, notes cannot be edited, max. 50 notes per candidate. Evidence in the note is shortened to 100 characters (`…`); if the note is still too long, evidence is shortened further and finally omitted. The full evidence stays in the processing log. A re-assessment adds a new note (the old one stays).
+- Note endpoint: `POST /v3/candidates/{candidateId}/notes` with `{ "content": "<note>" }`.
 
 ## Reliability
 
@@ -217,7 +226,7 @@ The workflow must be safe to re-run at any time: no application is assessed twic
 
 - **Idempotency:** processing log (n8n Data table or Postgres) keyed by JOIN application id. Fields: application id, job id, status (`done` / `manual_review` / `error`), score, recommendation, prompt version, model id, input hash (SHA-256 of anonymised text + scorecard), timestamps. No CV text, no names.
 - **Re-assessment:** only on demand (e.g. after a scorecard change) via a manual-trigger sub-workflow that takes a job id; the new note says "Neubewertung".
-- **Retries:** JOIN and Anthropic calls retry 3x with exponential backoff on 429/5xx; respect `Retry-After`. Invalid JSON from Claude → one retry, then `KI: manual review`.
+- **Retries:** JOIN and Anthropic calls retry 3x with exponential backoff on 429/5xx; respect `Retry-After`. Invalid JSON from Claude → one retry, then `KI <label>: manual review`.
 - **Rate limits:** process applications sequentially (batch size 1) or with a small concurrency (max. 3); check JOIN's documented rate limits.
 - **Error alerting:** n8n error workflow sends a short alert (application id + step, no personal data) to Valentin by email or Teams.
 - **Logging:** n8n execution data for this workflow must not be kept longer than 14 days (set "save execution data" accordingly), because executions contain CV text.
@@ -252,12 +261,14 @@ The build is accepted when all criteria pass on a test job in JOIN with dummy CV
 
 **Acceptance criteria**
 
-- [ ] Every new test application gets exactly one note and one `KI:` tag within 20 minutes.
+- [ ] Every new test application gets exactly one note and one `KI <label>:` tag within 20 minutes.
 - [ ] Re-running the workflow creates no duplicate notes or tags.
-- [ ] Scanned PDF and missing CV end as `KI: manual review`.
+- [ ] Scanned PDF and missing CV end as `KI <label>: manual review`.
 - [ ] Anonymisation tests: no name, email, phone, URL, address or date of birth in any text sent to Claude (checked in a debug run).
 - [ ] Score and recommendation match a hand calculation for 3 sample CVs.
 - [ ] A raised flag adds its `KI-Hinweis:` tag and note line without changing score or recommendation; a re-run replaces it.
+- [ ] A candidate who applied to two jobs ends up with one `KI <label>:` tag per job; re-assessing one job leaves the other job's tag untouched.
+- [ ] Every note is at most 2,500 characters.
 - [ ] Changing a job's thresholds in the scorecard changes the recommendation of new assessments accordingly.
 - [ ] Recommendation plausible for the 4 fits and 3 misfits (Valentin's review).
 - [ ] No stage change, rejection or email is triggered in JOIN.
@@ -267,12 +278,12 @@ The build is accepted when all criteria pass on a test job in JOIN with dummy CV
 ## Open questions
 
 - [ ] Is the JOIN API available during the Advanced trial? (Valentin, day 1 of trial)
-- [ ] Exact endpoints for attachment download, screening answers and tags, and JOIN rate limits (developer, from the API reference)
-- [ ] Does JOIN offer webhooks for new applications? If yes, replace polling (developer)
+- [x] Exact endpoints for attachment download, screening answers and tags, and JOIN rate limits → `docs/join-api-notes.md` (tags only via v2)
+- [x] Does JOIN offer webhooks for new applications? → No; polling.
 - [ ] Where does n8n store the processing log and scorecards: Data table or Postgres? (developer + IT)
 - [ ] Alert channel: email or Teams? (Valentin)
 - [ ] Which Claude model id and spend limit? (IT)
-- [ ] Cover letter: scorecard criteria (e.g. travel) mention the "Anschreiben". If JOIN provides it as a separate attachment, should it be extracted, anonymised and sent like the CV? (developer checks the API in phase 3, Valentin decides)
+- [x] Cover letter: provided as separate document `COVER_LETTER` → extracted, anonymised and sent like the CV (Valentin, 2026-12-11).
 
 ## Sources
 

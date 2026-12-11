@@ -1,7 +1,8 @@
 {
-  "jobId": "TODO-JOIN-JOB-ID",
+  "jobId": "17023993",
   "jobSlug": "senior-sales-manager-digital-health",
   "jobTitle": "Senior Sales Manager Digital Health (m/w/d)",
+  "tagLabel": "Senior",
   "criteria": [
     {
       "id": "b2b-vertrieb-3-jahre",
@@ -101,5 +102,8 @@
       "neverReject": true
     }
   ],
-  "thresholds": { "yes": 60, "unsure": 40 }
+  "thresholds": {
+    "yes": 60,
+    "unsure": 40
+  }
 }

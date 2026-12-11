@@ -1,7 +1,8 @@
 {
-  "jobId": "TODO-JOIN-JOB-ID",
+  "jobId": "17024391",
   "jobSlug": "sales-manager-digital-health",
   "jobTitle": "Sales Manager Digital Health (m/w/d)",
+  "tagLabel": "Sales",
   "criteria": [
     {
       "id": "b2b-vertrieb-erste-erfahrung",
@@ -117,5 +118,8 @@
       "neverReject": true
     }
   ],
-  "thresholds": { "yes": 50, "unsure": 30 }
+  "thresholds": {
+    "yes": 50,
+    "unsure": 30
+  }
 }

@@ -21,7 +21,7 @@ Rules:
 
 ## User message template
 
-Placeholders in `{{…}}` are filled in by the workflow. `{{cv_text}}` and `{{screening_answers}}` are the output of `src/anonymise.js`: names, contact data, street/house number/postcode and date of birth are replaced by placeholders, **the city/region of residence stays in the text** so that a region criterion can be assessed.
+Placeholders in `{{…}}` are filled in by the workflow. `{{cover_letter_text}}` is `(kein Anschreiben)` if the application has none or its text cannot be extracted. `{{cv_text}}`, `{{cover_letter_text}}` and `{{screening_answers}}` are the output of `src/anonymise.js`: names, contact data, street/house number/postcode and date of birth are replaced by placeholders, **the city/region of residence stays in the text** so that a region criterion can be assessed.
 
 ```text
 <job>
@@ -42,7 +42,12 @@ Title: {{job_title}}
 {{cv_text}}
 </cv>
 
+<cover_letter>
+{{cover_letter_text}}
+</cover_letter>
+
 Assess the application against every criterion in the scorecard and call submit_assessment.
+The cover letter counts as part of the CV text; quotes from it are valid evidence.
 Placeholders like [NAME], [EMAIL], [PHONE], [URL], [ADDRESS], [DOB] and [AGE] mark removed personal data; ignore them.
 ```
 
