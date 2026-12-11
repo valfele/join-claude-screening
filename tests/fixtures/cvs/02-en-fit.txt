@@ -1,0 +1,40 @@
+---
+# Fictional person. Fit: SaaS new business, wellbeing market, Hamburg. Apostrophe in name.
+lang: en
+fit: fit
+format: docx
+firstName: Daniel
+lastName: O'Rourke
+email: daniel.orourke@example.org
+phone: +44 20 7946 0123
+city: Hamburg
+mustRemove: Elbchaussee 45 | 22765 | linkedin.com/in/daniel-orourke-sales | danielorourke.example.net | O'Rourke | ORourke
+mustKeep: Hamburg | Northbridge Software Ltd | FitCircle GmbH | Head of New Business
+---
+Daniel O'Rourke
+Head of New Business | B2B SaaS | Corporate Wellbeing
+
+Elbchaussee 45, 22765 Hamburg, Germany
+Mobile: +44 (0)20 7946 0123
+daniel.orourke@example.org
+https://www.linkedin.com/in/daniel-orourke-sales | www.danielorourke.example.net
+
+SUMMARY
+Eight years of B2B new-business sales for subscription software. Since 2021 focused on corporate wellbeing and occupational health benefits for mid-sized employers in the DACH region.
+
+EXPERIENCE
+Head of New Business, FitCircle GmbH, Hamburg (03/2021 – present)
+- Built a team of 5 account executives selling a company fitness subscription
+- Grew new ARR from 0.8m € to 3.1m € in three years
+- Closed framework agreements with two national retail chains
+
+Account Executive, Northbridge Software Ltd, London (06/2017 – 02/2021)
+- Sold HR analytics SaaS to enterprise customers, 115 % average quota attainment
+
+Sales Associate, Northbridge Software Ltd, London (09/2016 – 05/2017)
+
+EDUCATION
+BSc Business Management, University of Leeds, 2013 – 2016
+
+LANGUAGES
+English (native), German (B2)

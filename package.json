@@ -1,0 +1,14 @@
+{
+  "name": "join-claude-screening",
+  "version": "0.2.0",
+  "private": true,
+  "description": "n8n workflow prototype: pre-screen JOIN applications with Claude (note + tag only, human decides)",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check:n8n": "node scripts/check-n8n.mjs",
+    "fixtures": "node scripts/make-fixture-files.mjs"
+  }
+}

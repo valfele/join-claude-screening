@@ -1,0 +1,35 @@
+---
+# Fictional person. Borderline: only 2 years B2B sales, no wellbeing market. DOB + nationality.
+lang: en
+fit: borderline
+format: pdf
+firstName: Sophie
+lastName: Laurent
+email: sophie.laurent@example.net
+phone: +49 30 23125455
+city: Berlin
+mustRemove: Laurent | 3 March 1995 | Nationality: French | github.com/slaurent-dev | Kastanienallee 21 | 10435
+mustKeep: Berlin | Lumen Analytics GmbH | Account Executive | Sciences Po
+---
+Sophie Laurent
+Kastanienallee 21, 10435 Berlin
++49 30 23125455 · sophie.laurent@example.net · github.com/slaurent-dev
+
+Date of birth: 3 March 1995
+Nationality: French
+
+PROFESSIONAL EXPERIENCE
+Account Executive, Lumen Analytics GmbH, Berlin                 01/2024 – present
+- Outbound and inbound B2B sales of a reporting SaaS to SMB customers
+- 22 new customers in 2025, average contract value 9,000 € per year
+
+Customer Success Manager, Lumen Analytics GmbH, Berlin          03/2021 – 12/2023
+- Onboarding and renewals for 60 SMB accounts
+
+Marketing Intern, Atelier Vert, Paris                           2019 – 2020
+
+EDUCATION
+Master in Management, Sciences Po, Paris, 2017 – 2019
+
+SKILLS
+Pipedrive, HubSpot, French (native), English (C2), German (B1)

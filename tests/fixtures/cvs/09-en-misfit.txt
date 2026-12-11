@@ -1,0 +1,36 @@
+---
+# Fictional person. Misfit: secondary school teacher. UK address + postcode, DOB, age, marital status.
+lang: en
+fit: misfit
+format: docx
+firstName: Grace
+lastName: Whitfield
+email: grace.whitfield@example.co.uk
+phone: +44 20 7946 0871
+city: London
+mustRemove: Whitfield | 14 Kingsway Road | WC2B 6XF | 22/09/1979 | Age: 47 | single | British
+mustKeep: London | Elmhurst Academy | Teacher of Geography
+---
+GRACE WHITFIELD
+14 Kingsway Road, London WC2B 6XF, United Kingdom
+Tel: 020 7946 0871 · Email: grace.whitfield@example.co.uk
+
+Personal details
+Born: 22/09/1979
+Age: 47
+Marital status: single
+Nationality: British
+
+Career history
+Teacher of Geography, Elmhurst Academy, London                    2008 – present
+- Teaching Key Stage 3 and 4, head of year 9 since 2019
+- Organised school partnerships with local businesses
+
+Teaching Assistant, Elmhurst Academy, London                      2005 – 2008
+
+Education
+PGCE Secondary Geography, University of Bristol, 2004 – 2005
+BA Geography, University of Exeter, 2001 – 2004
+
+Interests
+Hiking, choir

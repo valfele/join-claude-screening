@@ -1,0 +1,49 @@
+{
+  "jobId": "TEST-JOB-ID",
+  "jobTitle": "Senior Sales Manager (m/w/d) – Testjob",
+  "criteria": [
+    {
+      "id": "b2b-sales",
+      "type": "MUST",
+      "weight": 3,
+      "title": "B2B-Neukundenvertrieb >= 3 Jahre",
+      "description": "Nachweisbar mindestens 3 Jahre B2B-Neukundenvertrieb mit eigener Abschlussverantwortung."
+    },
+    {
+      "id": "german",
+      "type": "MUST",
+      "weight": 1,
+      "title": "Deutsch verhandlungssicher",
+      "description": "Deutsch mindestens auf C1-Niveau oder Muttersprache; Kundengespräche finden auf Deutsch statt."
+    },
+    {
+      "id": "saas",
+      "type": "NICE",
+      "weight": 2,
+      "title": "Subscription-/SaaS-Vertrieb",
+      "description": "Erfahrung im Verkauf von Abo- oder SaaS-Produkten."
+    },
+    {
+      "id": "market",
+      "type": "NICE",
+      "weight": 2,
+      "title": "Markt Corporate Wellbeing / BGM",
+      "description": "Erfahrung im Markt für betriebliches Gesundheitsmanagement, Firmenfitness oder Mitarbeiter-Benefits."
+    },
+    {
+      "id": "region",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Wohnort im Vertriebsgebiet Süd",
+      "description": "Aktueller Wohnort in Baden-Württemberg oder Bayern, weil das Vertriebsgebiet Süd vor Ort betreut wird."
+    },
+    {
+      "id": "non-compete",
+      "type": "EXCLUDE",
+      "weight": 1,
+      "title": "Laufendes Wettbewerbsverbot",
+      "description": "Der Lebenslauf oder die Antworten nennen ausdrücklich ein laufendes nachvertragliches Wettbewerbsverbot für unseren Markt."
+    }
+  ],
+  "thresholds": { "yes": 70, "unsure": 40 }
+}

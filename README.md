@@ -10,7 +10,7 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
 | Phase | Content | Status |
 | --- | --- | --- |
 | 1 | Setup (Docker, n8n, API access) | done |
-| 2 | Anonymisation, score, note + tests | – |
+| 2 | Anonymisation, score, note + tests | done (waiting for OK) |
 | 3 | JOIN API check | – |
 | 4 | Workflow dry run (test job, `WRITE_BACK=false`) | – |
 | 5 | Write-back on test job | – |
@@ -42,6 +42,26 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
    node scripts/check-n8n.mjs
    ```
    Expected: `n8n health: 200 OK` and `n8n API (key): 200 OK`.
+
+## Logic and tests (phase 2)
+
+| File | What it does |
+| --- | --- |
+| [src/anonymise.js](src/anonymise.js) | Replaces name, email, phone, URL, street/house no./postcode, date/place of birth, age with placeholders; removes lines with marital status, nationality, religion, gender. **City/region of residence stays.** |
+| [src/score.js](src/score.js) | Validates Claude's answer against the schema + scorecard; computes score and recommendation (Ja / Unsicher / Nein) per spec rules |
+| [src/note.js](src/note.js) | German note text for JOIN, manual-review note, `KI:` tag handling |
+| [prompts/screening-v1.md](prompts/screening-v1.md) | System prompt, user message template, tool schema |
+| [scorecards/test-sales-manager.json](scorecards/test-sales-manager.json) | Example scorecard for the JOIN test job (incl. NICE criterion "region") |
+| [tests/fixtures/cvs/](tests/fixtures/cvs/) | 10 **invented** CVs (4 fit, 3 borderline, 3 misfit; DE + EN) with the expected anonymisation result in the header |
+| [tests/fixtures/files/](tests/fixtures/files/) | The same CVs as PDF/DOCX for test applications (one with photo + date of birth, one scanned PDF without text) – regenerate with `npm run fixtures` |
+
+The `src/*.js` files have no dependencies and are copied unchanged into n8n Code nodes later.
+
+```powershell
+npm test
+```
+
+**Known limits of the anonymisation** (accepted residual risk, see spec): names are only caught if JOIN knows them (e.g. a reference person's name stays); unusual address formats (outside DE/UK, PO boxes) may slip through; personal websites without `www.`/`https://` and without a path are not detected; a common word that equals the candidate's name (e.g. "Koch") is also replaced.
 
 ## Everyday commands
 

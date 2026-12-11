@@ -1,0 +1,37 @@
+---
+# Fictional person. Fit. PDF with photo, date of birth, place of birth, protected attributes, double-barrelled surname.
+lang: de
+fit: fit
+format: pdf-photo
+firstName: Miriam
+lastName: Özdemir-Kraus
+email: m.oezdemir-kraus@example.com
+phone: 089 99998214
+city: München
+mustRemove: Özdemir | Kraus | Oezdemir | 14.07.1988 | 1988 in Bremen | verheiratet | Kinder | deutsch | römisch-katholisch | Leopoldstraße 88 | 80802
+mustKeep: München | Benefitly GmbH | Corvela Health GmbH | Regional Sales Manager
+---
+MIRIAM ÖZDEMIR-KRAUS
+
+Persönliche Daten
+Anschrift:            Leopoldstraße 88, 80802 München
+Telefon:              089 / 99998-214
+E-Mail:               m.oezdemir-kraus@example.com
+Geburtsdatum:         14.07.1988 in Bremen
+Familienstand:        verheiratet, 2 Kinder
+Staatsangehörigkeit:  deutsch
+Konfession:           römisch-katholisch
+
+Berufserfahrung
+2021 – heute   Regional Sales Manager Süd, Corvela Health GmbH, München
+               Neukundenvertrieb der Corporate-Wellbeing-Plattform an Arbeitgeber in Bayern,
+               Quotenerfüllung 2023: 141 %, 2024: 119 %
+2017 – 2021    Account Manager, Benefitly GmbH, München
+               B2B-Vertrieb von Benefit-SaaS (Abo-Modell), Fokus Mittelstand
+2014 – 2017    Inside Sales, Hanse Logistik AG, Bremen
+
+Ausbildung
+2010 – 2014    B.Sc. Wirtschaftspsychologie, Hochschule Bremen
+
+Sonstiges
+Führerschein Klasse B, Salesforce-Admin-Zertifikat

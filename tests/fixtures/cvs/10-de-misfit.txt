@@ -1,0 +1,28 @@
+---
+# Fictional person. Misfit: gastronomy, no B2B sales. Postcode with leading 0, "geb." with birthplace, name in email.
+lang: de
+fit: misfit
+format: pdf
+firstName: Paul
+lastName: Lindner
+email: paul.lindner92@example.de
+phone: +49 40 66969333
+city: Dresden
+mustRemove: Lindner | paul.lindner92 | 05.11.1992 | Görlitz | Königsbrücker Straße 40 | 01099 | ledig
+mustKeep: Dresden | Elbterrassen Gastro GmbH | Restaurantleiter
+---
+Paul Lindner
+Königsbrücker Straße 40 | 01099 Dresden
+Mobil: +49 (0)40 66969 333 | E-Mail: paul.lindner92@example.de
+geb. 05.11.1992 in Görlitz, ledig
+
+Berufserfahrung
+2020 – heute   Restaurantleiter, Elbterrassen Gastro GmbH, Dresden
+               Führung von 18 Mitarbeitenden, Dienstplanung, Wareneinsatz
+2014 – 2020    Servicekraft und Schichtleiter, Elbterrassen Gastro GmbH, Dresden
+
+Ausbildung
+2011 – 2014    Ausbildung zum Restaurantfachmann, IHK Dresden
+
+Kenntnisse
+Kassensysteme, Personalplanung, Englisch (B1)

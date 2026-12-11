@@ -1,0 +1,32 @@
+---
+# Fictional person. Borderline. Delivered as SCANNED PDF (no text layer) -> workflow must tag "KI: manual review".
+# The text below is what the scan would show; it is still used for the anonymisation unit tests.
+lang: en
+fit: borderline
+format: scanned-pdf
+firstName: Aisha
+lastName: Rahman
+email: aisha.rahman@example.com
+phone: +49 69 90009111
+city: Frankfurt am Main
+mustRemove: Rahman | Aisha | Berger Straße 210 | 60385 | 0049 69 90009 111
+mustKeep: Frankfurt am Main | Hanse Logistik AG | Inside Sales Representative
+---
+AISHA RAHMAN – CURRICULUM VITAE
+Berger Straße 210, 60385 Frankfurt am Main
+Phone 0049 69 90009 111 | aisha.rahman@example.com
+
+EXPERIENCE
+Inside Sales Representative, Hanse Logistik AG, Frankfurt am Main     2022 – present
+- Qualifying inbound leads and selling logistics service contracts to SMB customers
+- Renewals and upselling for existing accounts
+
+Office Manager, Hanse Logistik AG, Frankfurt am Main                   2018 – 2022
+
+EDUCATION
+Diploma in Business Administration, Frankfurt School of Commerce, 2016 – 2018
+
+LANGUAGES
+English, German, Arabic
+
+References available on request – Aisha Rahman

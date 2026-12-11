@@ -1,0 +1,44 @@
+---
+# Fictional person. Fit: B2B SaaS sales + corporate wellbeing, lives in Stuttgart.
+lang: de
+fit: fit
+format: pdf
+firstName: Lena
+lastName: Hofbauer
+email: lena.hofbauer@example.com
+phone: +49 30 23125101
+city: Stuttgart
+mustRemove: Musterstraße 12 | 70173 | linkedin.com/in/lena-hofbauer | Hofbauer
+mustKeep: Stuttgart | Corvela Health GmbH | Benefitly GmbH | Senior Account Executive
+---
+LENA HOFBAUER
+Senior Account Executive – B2B SaaS
+
+Musterstraße 12, 70173 Stuttgart
+Telefon: +49 30 23125 101
+E-Mail: lena.hofbauer@example.com
+LinkedIn: https://www.linkedin.com/in/lena-hofbauer
+
+PROFIL
+Seit über 6 Jahren im B2B-Neukundenvertrieb für Subscription-Software, davon 3 Jahre im Markt für betriebliches Gesundheitsmanagement und Corporate Wellbeing.
+
+BERUFSERFAHRUNG
+04/2022 – heute    Senior Account Executive, Corvela Health GmbH, Stuttgart
+- Neukundengewinnung von Unternehmen mit 200–5.000 Mitarbeitenden für eine Corporate-Wellbeing-Plattform
+- Jahresquote 2024 mit 128 % erreicht, durchschnittlicher Dealwert 42.000 € ARR
+- Aufbau des Partnerkanals mit Krankenkassen in Baden-Württemberg
+
+01/2019 – 03/2022  Account Executive, Benefitly GmbH, München
+- Vertrieb einer SaaS-Lösung für Mitarbeiter-Benefits an HR-Abteilungen
+- Full-Cycle-Sales von Erstkontakt bis Vertragsabschluss
+
+09/2016 – 12/2018  Sales Development Representative, Lumen Analytics GmbH, Stuttgart
+
+AUSBILDUNG
+2012 – 2016  B.A. International Business, Hochschule Pforzheim
+
+KENNTNISSE
+HubSpot, Salesforce, MEDDIC, Deutsch (Muttersprache), Englisch (C1)
+
+Stuttgart, im November 2026
+Lena Hofbauer

@@ -1,0 +1,34 @@
+---
+# Fictional person. Borderline: marketing with some partner sales. Age statement, XING URL, dot-separated phone.
+lang: de
+fit: borderline
+format: docx
+firstName: Tobias
+lastName: Brandner
+email: t.brandner@example.de
+phone: 030 23125678
+city: Leipzig
+mustRemove: Brandner | www.xing.com/profile/Tobias_Brandner | Alter: 31 | 31 Jahre alt | Karl-Liebknecht-Str. 103 | 04275
+mustKeep: Leipzig | Mitteldeutsche Medien GmbH | Partnermanager
+---
+TOBIAS BRANDNER
+Karl-Liebknecht-Str. 103 · 04275 Leipzig
+Tel. 030.23125.678 · t.brandner@example.de
+www.xing.com/profile/Tobias_Brandner
+
+Alter: 31
+
+ÜBER MICH
+Online-Marketing-Manager mit erster Vertriebserfahrung im Partnergeschäft. 31 Jahre alt, sportbegeistert und kommunikationsstark.
+
+STATIONEN
+seit 05/2023   Partnermanager (50 % Vertrieb), Mitteldeutsche Medien GmbH, Leipzig
+               Akquise von Werbepartnern, Betreuung von 25 Bestandskunden
+2019 – 2023    Online-Marketing-Manager, Mitteldeutsche Medien GmbH, Leipzig
+               Kampagnensteuerung, Lead-Generierung für das Vertriebsteam
+
+AUSBILDUNG
+2015 – 2019    B.A. Medienmanagement, Hochschule Mittweida
+
+IT
+Google Ads, HubSpot, Excel

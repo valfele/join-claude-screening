@@ -1,0 +1,40 @@
+---
+# Fictional person. Fit. Umlauts in name, transliterated email, initial + surname.
+lang: de
+fit: fit
+format: docx
+firstName: Jörg
+lastName: Schäfer
+email: joerg.schaefer@example.com
+phone: 0221 4710123
+city: Köln
+mustRemove: Joerg | Schaefer | SCHÄFER | Schäfer | Am Rheinufer 7a | 50668 | J. Schäfer
+mustKeep: Köln | VitaWerk GmbH | Rheinland Software AG | Key Account Manager
+---
+Lebenslauf
+
+Name: Jörg Schäfer
+Adresse: Am Rheinufer 7a, 50668 Köln
+Telefon: (0221) 4710-123
+Mail: joerg.schaefer@example.com
+
+BERUFLICHER WERDEGANG
+
+seit 2020   Key Account Manager Firmenkunden, VitaWerk GmbH, Köln
+            Vertrieb von Firmenfitness- und BGM-Abonnements an Unternehmen im Rheinland,
+            Verantwortung für 1,4 Mio. € Neugeschäft pro Jahr
+
+2015–2020   Vertriebsmitarbeiter Neukunden, Rheinland Software AG, Düsseldorf
+            Verkauf einer Cloud-Lösung für Zeiterfassung an mittelständische Unternehmen
+
+AUSBILDUNG
+2011–2015   Bachelor Betriebswirtschaftslehre, Universität zu Köln
+
+WEITERBILDUNG
+2022  Zertifikat „Solution Selling“
+
+SPRACHEN
+Deutsch, Englisch (verhandlungssicher)
+
+Köln, 02.11.2026                                  J. Schäfer
+JÖRG SCHÄFER

@@ -1,0 +1,33 @@
+---
+# Fictional person. Misfit: software developer, no sales. GitHub URL, personal website.
+lang: de
+fit: misfit
+format: pdf
+firstName: Felix
+lastName: Wendling
+email: felix@wendling.example.dev
+phone: 069 90009312
+city: Nürnberg
+mustRemove: Wendling | github.com/fwendling | https://wendling.example.dev | Pirckheimerstraße 5 | 90408
+mustKeep: Nürnberg | Frankenwerk IT GmbH | Backend-Entwickler
+---
+Felix Wendling – Backend-Entwickler
+
+Kontakt
+Pirckheimerstraße 5
+90408 Nürnberg
+Handy: +49 (0) 69 90009-312
+felix@wendling.example.dev
+Web: https://wendling.example.dev
+Code: github.com/fwendling
+
+Erfahrung
+2019 – heute   Backend-Entwickler, Frankenwerk IT GmbH, Nürnberg
+               Entwicklung von REST-APIs in Java und Kotlin, Betrieb auf Kubernetes
+2017 – 2019    Werkstudent Softwareentwicklung, Frankenwerk IT GmbH
+
+Studium
+2014 – 2019    B.Sc. Informatik, FAU Erlangen-Nürnberg
+
+Skills
+Java, Kotlin, PostgreSQL, Docker, Kubernetes
