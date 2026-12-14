@@ -14,7 +14,7 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
 | 3 | JOIN API check ([findings](docs/join-api-notes.md)) | done |
 | 4 | Workflow dry run (test job, `WRITE_BACK=false`) | done |
 | 5 | Write-back on test job ([acceptance results](docs/acceptance-phase5.md)) | done (approved 2026-12-11); schedule on for test jobs |
-| 6 | Live jobs (only after explicit OK + DPA) | Sales Manager live (note + tag in JOIN since 2026-12-14); Senior Sales Manager in dry run (`DRY_RUN_JOB_IDS`) |
+| 6 | Live jobs (only after explicit OK + DPA) | Sales Manager live (note + tag in JOIN since 2026-12-14); Senior Sales Manager live since 2026-12-14 (after dry run + review) |
 | 7 | Handover to company n8n | – |
 
 ## Requirements
