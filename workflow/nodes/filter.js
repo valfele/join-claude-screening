@@ -8,6 +8,7 @@ const MAX_PER_RUN = Number($env.MAX_PER_RUN || 25);
 const MAX_ATTEMPTS = 3;
 const mode = String($env.CLAUDE_MODE || 'mock').trim(); // an application that failed this often is no longer retried automatically
 const writeBack = String($env.WRITE_BACK || 'false').trim() === 'true';
+const dryRun = new Set(String($env.DRY_RUN_JOB_IDS || '').split(',').map((s) => s.trim()).filter(Boolean)); // jobs still in the dry run: never written
 const allow = new Set(String($env.JOIN_JOB_IDS || '').split(',').map((s) => s.trim()).filter(Boolean));
 const scorecards = new Map($('Konfiguration').all().map((i) => [String(i.json.jobId), i.json.scorecard]));
 const jobs = new Map($('JOIN: Stelle laden').all().map((i) => [String(i.json.data.id), i.json.data]));
@@ -31,7 +32,7 @@ for (const page of $('JOIN: Bewerbungen auflisten').all()) {
     if (prev && prev.mode === 'mock' && mode === 'live') prev = undefined; // a test-mode result never blocks the real assessment
     const reassessment = Boolean(prev && prev.status === 'reassess'); // set by hand in the data table (or npm run screening -- --reassess-job)
     if (prev && prev.status === 'error' && Number(prev.attempts || 0) >= MAX_ATTEMPTS) continue;
-    const stored = writeBack && mode === 'live' && !reassessment ? storedResult(prev) : null;
+    const stored = writeBack && mode === 'live' && !reassessment && !dryRun.has(String(a.jobId)) ? storedResult(prev) : null;
     if (prev && !reassessment && !stored && (prev.status === 'done' || prev.status === 'manual_review' || prev.status === 'skipped')) continue; // idempotency
     const job = jobs.get(String(a.jobId)) || {};
     out.push({

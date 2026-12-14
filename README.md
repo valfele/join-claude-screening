@@ -14,7 +14,7 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
 | 3 | JOIN API check ([findings](docs/join-api-notes.md)) | done |
 | 4 | Workflow dry run (test job, `WRITE_BACK=false`) | done |
 | 5 | Write-back on test job ([acceptance results](docs/acceptance-phase5.md)) | done (approved 2026-12-11); schedule on for test jobs |
-| 6 | Live jobs (only after explicit OK + DPA) | in progress: Sales Manager dry run (`WRITE_BACK=false`), Senior Sales Manager next |
+| 6 | Live jobs (only after explicit OK + DPA) | Sales Manager live (note + tag in JOIN since 2026-12-14); Senior Sales Manager in dry run (`DRY_RUN_JOB_IDS`) |
 | 7 | Handover to company n8n | – |
 
 ## Requirements
@@ -108,11 +108,11 @@ docker compose logs -f n8n  # logs
 ### Review before write-back (phase 6)
 
 ```powershell
-npm run review              # data/pruefbericht-<jobId>.html: all results of the live job(s), sorted, with JOIN links
+npm run review              # data/reports/pruefbericht-<jobId>.html: all results of the live job(s), sorted, with JOIN links
 npm run review -- 17024391  # one job
 ```
 
-The report contains note texts (anonymised, no names). It stays local in `data/`: don't pass it on, delete it after the review.
+The workflow rewrites these reports itself after every run with new applications (node "Prüfbericht speichern", folder `data/reports` mounted as `/files/reports`, the only folder n8n may write to). `npm run review` only regenerates them on demand. The report contains note texts and the anonymised evidence quotes (no names). It stays local in `data/`: don't pass it on.
 When `WRITE_BACK` is switched to `true`, results from the dry run that are not yet in JOIN are written **as stored**
 (exactly the reviewed note and tags, no new Claude call; log column `storedWrite` = true). The same applies to a note
 or tag write that failed earlier.
@@ -127,6 +127,7 @@ or tag write that failed earlier.
 | `ANTHROPIC_MODEL` | Claude Sonnet model id |
 | `JOIN_JOB_IDS` | Comma-separated JOIN job ids the workflow may touch (allowlist) |
 | `WRITE_BACK` | `false` = results only in local log; `true` = note + tag in JOIN |
+| `DRY_RUN_JOB_IDS` | optional: jobs that stay in the dry run although `WRITE_BACK=true` (new job: dry run, review, then remove it here) |
 | `PROMPT_VERSION` | `screening-v3` (current) |
 | `TEAMS_WEBHOOK_URL` | Teams webhook link for run messages and error alerts (secret) |
 | `CLAUDE_MODE` | `mock` = test mode without Claude (default), `live` = real Claude call |

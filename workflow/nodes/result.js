@@ -9,6 +9,7 @@ const prep = $('Anonymisieren + Prompt').item.json;
 const ctx = $('Einzeln verarbeiten').item.json;
 const scorecard = ctx.scorecard;
 const allow = new Set(String($env.JOIN_JOB_IDS || '').split(',').map((s) => s.trim()).filter(Boolean));
+const dryRun = new Set(String($env.DRY_RUN_JOB_IDS || '').split(',').map((s) => s.trim()).filter(Boolean)); // jobs still in the dry run: never written
 const promptVersion = String($env.PROMPT_VERSION || PROMPT_VERSION_DEFAULT).trim();
 const configuredModel = prep.mode === 'live' ? String($env.ANTHROPIC_MODEL || '').trim() : MOCK_MODEL;
 const date = new Date();
@@ -31,6 +32,7 @@ const canWrite = (status) =>
   String($env.WRITE_BACK || 'false').trim() === 'true' &&
   prep.mode === 'live' && // results of the test mode are never written to JOIN
   allow.has(String(prep.jobId)) &&
+  !dryRun.has(String(prep.jobId)) &&
   (status === 'done' || status === 'manual_review');
 
 function manualReview(reason, extra = {}) {
