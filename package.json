@@ -7,13 +7,14 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test tests/",
     "check:n8n": "node scripts/check-n8n.mjs",
     "fixtures": "node scripts/make-fixture-files.mjs",
     "build": "node scripts/build-workflow.mjs",
     "deploy": "node scripts/deploy-workflow.mjs",
     "setup:n8n": "node scripts/setup-n8n.mjs",
     "screening": "node scripts/run-screening.mjs",
-    "review": "node scripts/review-report.mjs"
+    "review": "node scripts/review-report.mjs",
+    "teams:check": "node scripts/teams-check.mjs --send"
   }
 }
