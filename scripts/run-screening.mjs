@@ -83,10 +83,11 @@ if (thisRun.length) {
       `${String(r.applicationId).padEnd(14)} ${String(r.status).padEnd(14)} ${String(r.recommendation || '').padEnd(14)} ${String(r.score ?? '').padEnd(6)} ${String(r.reason || r.step || '').padEnd(21)} ${String(r.noteLength).padEnd(6)} ${String(r.mode).padEnd(6)} ${r.tokensIn}/${r.tokensOut}`,
     );
   }
-  const live = thisRun.filter((r) => r.mode === 'live');
+  const live = thisRun.filter((r) => r.mode === 'live' && !r.storedWrite); // stored results: assessed in an earlier run
   const tin = live.reduce((s, r) => s + r.tokensIn, 0);
   const tout = live.reduce((s, r) => s + r.tokensOut, 0);
-  console.log(`\nClaude calls: ${live.filter((r) => r.tokensIn > 0).length}, tokens in/out: ${tin}/${tout}${live.length ? '' : ' (test mode – no Claude calls)'}`);
+  const storedN = thisRun.filter((r) => r.storedWrite).length;
+  console.log(`\nClaude calls: ${live.filter((r) => r.tokensIn > 0).length}, tokens in/out: ${tin}/${tout}${live.length ? '' : ' (no Claude calls)'}${storedN ? ` · ${storedN} stored result(s) written without a new Claude call` : ''}`);
 
   fs.mkdirSync(path.join(ROOT, 'data'), { recursive: true });
   const file = path.join(ROOT, 'data', `screening-report-${started.toISOString().replace(/[:.]/g, '-')}.md`);

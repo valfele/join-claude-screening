@@ -52,6 +52,34 @@ function manualReview(reason, extra = {}) {
 }
 
 if (prep.route === 'error') return { json: { ...base, status: 'error', step: prep.step, errorMessage: prep.errorMessage, writeBack: false } };
+if (prep.route === 'stored') {
+  // result from an earlier (dry) run, written unchanged; the candidate's current JOIN tags are kept
+  const st = ctx.stored;
+  const newTags = JSON.parse(st.tagsJson || '[]');
+  return {
+    json: {
+      ...base,
+      promptVersion: st.promptVersion,
+      model: st.model,
+      thinking: st.thinking || '',
+      inputHash: st.inputHash || '',
+      attempts: Number(st.attempts || 1),
+      status: st.status,
+      recommendation: st.recommendation,
+      score: st.score,
+      reason: st.reason,
+      tokensIn: Number(st.tokensIn || 0),
+      tokensOut: Number(st.tokensOut || 0),
+      criteriaJson: st.criteriaJson || '',
+      flagsJson: st.flagsJson || '',
+      noteText: st.noteText,
+      newTags,
+      tags: mergeTags(prep.existingTags, newTags, scorecard),
+      storedWrite: true,
+      writeBack: canWrite(st.status),
+    },
+  };
+}
 if (prep.route === 'skip') return { json: { ...base, status: 'skipped', recommendation: '', reason: prep.reason, writeBack: false } };
 if (prep.route === 'manual') return manualReview(prep.reason);
 

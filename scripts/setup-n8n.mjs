@@ -36,7 +36,7 @@ const LOG_COLUMNS = [
   ['applicationId', 'number'],
   ['jobId', 'number'],
   ['candidateId', 'number'],
-  ['status', 'string'], // done | manual_review | error
+  ['status', 'string'], // done | manual_review | skipped | error | reassess
   ['recommendation', 'string'],
   ['score', 'number'],
   ['reason', 'string'],
@@ -55,6 +55,7 @@ const LOG_COLUMNS = [
   ['noteText', 'string'],
   ['noteLength', 'number'],
   ['writeBack', 'boolean'],
+  ['storedWrite', 'boolean'], // true = last action wrote a result from an earlier (dry) run, no new Claude call
   ['noteId', 'number'],
   ['attempts', 'number'],
   ['processedAt', 'date'],

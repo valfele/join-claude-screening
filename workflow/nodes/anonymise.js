@@ -30,6 +30,7 @@ const result = (extra) => [{ json: { ...base, ...extra } }];
 if (String(app.jobId) !== String(ctx.jobId) || !allow.has(String(app.jobId))) {
   return result({ route: 'error', step: 'job_check', errorMessage: 'Bewerbung gehört nicht zu einer freigegebenen Stelle' });
 }
+if (ctx.storedWrite) return result({ route: 'stored' }); // write the stored result, nothing goes to Claude
 const cv = docs.cv;
 if (!cv || cv.missing) return result({ route: 'skip', reason: 'no_cv' }); // not assessed, nothing written (Valentin, 2026-12-11)
 if (cv.downloadError) return result({ route: 'error', step: 'cv_download', errorMessage: cv.downloadError });

@@ -237,10 +237,11 @@ The workflow must be safe to re-run at any time: no application is assessed twic
 Until every gate below is checked, the workflow runs on dummy data only and stays switched off for live jobs.
 
 - [x] Data processing agreement (DPA/AVV) with Anthropic for the API key in use (Deep Care IT) – confirmed by Valentin 2026-12-11
-- [ ] DPA with JOIN (Valentin)
+- [x] DPA with JOIN (Valentin) – confirmed 2026-12-14
 - [x] Privacy notice in the JOIN application form mentions AI-assisted pre-screening and that a human decides (Valentin) – confirmed 2026-12-11
 - [x] Short data protection impact assessment (DPIA) for AI-assisted applicant screening (Valentin + data protection officer) – confirmed 2026-12-11
-- [ ] Users who see `KI:` tags briefed on what the assessment can and cannot do (AI literacy, EU AI Act Art. 4)
+- [x] Users who see `KI:` tags briefed on what the assessment can and cannot do (AI literacy, EU AI Act Art. 4) – confirmed 2026-12-14
+- [x] Valentin accepts processing the existing live applications for evaluation only, no decisions based on it – confirmed 2026-12-14
 
 Design guardrails the build must keep:
 

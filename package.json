@@ -13,6 +13,7 @@
     "build": "node scripts/build-workflow.mjs",
     "deploy": "node scripts/deploy-workflow.mjs",
     "setup:n8n": "node scripts/setup-n8n.mjs",
-    "screening": "node scripts/run-screening.mjs"
+    "screening": "node scripts/run-screening.mjs",
+    "review": "node scripts/review-report.mjs"
   }
 }

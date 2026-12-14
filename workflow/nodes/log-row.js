@@ -26,6 +26,7 @@ return {
     noteText: r.noteText || '',
     noteLength: (r.noteText || '').length,
     writeBack: Boolean(r.written),
+    storedWrite: Boolean(r.storedWrite),
     noteId: num(r.noteId),
     attempts: num(r.attempts) || 1,
     processedAt: new Date().toISOString(),

@@ -14,7 +14,7 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
 | 3 | JOIN API check ([findings](docs/join-api-notes.md)) | done |
 | 4 | Workflow dry run (test job, `WRITE_BACK=false`) | done |
 | 5 | Write-back on test job ([acceptance results](docs/acceptance-phase5.md)) | done (approved 2026-12-11); schedule on for test jobs |
-| 6 | Live jobs (only after explicit OK + DPA) | – |
+| 6 | Live jobs (only after explicit OK + DPA) | in progress: Sales Manager dry run (`WRITE_BACK=false`), Senior Sales Manager next |
 | 7 | Handover to company n8n | – |
 
 ## Requirements
@@ -105,6 +105,18 @@ docker compose logs -f n8n  # logs
 # update n8n: raise N8N_VERSION, then: docker compose pull; docker compose up -d
 ```
 
+### Review before write-back (phase 6)
+
+```powershell
+npm run review              # data/pruefbericht-<jobId>.html: all results of the live job(s), sorted, with JOIN links
+npm run review -- 17024391  # one job
+```
+
+The report contains note texts (anonymised, no names). It stays local in `data/`: don't pass it on, delete it after the review.
+When `WRITE_BACK` is switched to `true`, results from the dry run that are not yet in JOIN are written **as stored**
+(exactly the reviewed note and tags, no new Claude call; log column `storedWrite` = true). The same applies to a note
+or tag write that failed earlier.
+
 ## Settings (`.env`)
 
 | Variable | Meaning |
@@ -121,6 +133,7 @@ docker compose logs -f n8n  # logs
 | `CLAUDE_THINKING` | `off` / `low` / `medium` (default) / `high` – see [prompts/screening-v2.md](prompts/screening-v2.md) |
 | `SCREENING_START_DATE` | optional: only applications created on/after this date (e.g. `2026-12-01`) |
 | `MAX_PER_RUN` | optional cost guard, default 25 applications per run |
+| `JOIN_APP_URL_TEMPLATE` | optional: link to one application in the JOIN web app with `{applicationId}` / `{candidateId}` / `{jobId}` – used by the review report |
 | `N8N_VERSION` | optional n8n image tag (default pinned in compose: `3.5.6`) |
 
 Only the non-secret settings (`ANTHROPIC_MODEL`, `JOIN_JOB_IDS`, `WRITE_BACK`, `PROMPT_VERSION`) are passed into the n8n container. API keys live in n8n credentials only.
