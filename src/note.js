@@ -62,6 +62,60 @@ function criterionLine(c, rating) {
   return `${symbol} ${c.type === 'MUST' ? 'Pflicht – ' : ''}${c.title}: ${label}`;
 }
 
+
+// Short criterion name for the reason sentence: "Branchenerfahrung: Firmenfitness, …" -> "Branchenerfahrung".
+function shortTitle(title) {
+  return String(title).split(':')[0].replace(/\s*\([^)]*\)/g, '').trim();
+}
+
+const GAP_LABEL = { not_met: 'nicht erfüllt', partial: 'nur teilweise erfüllt', not_assessable: 'nicht beurteilbar' };
+const GAP_POINTS = { not_met: 1, not_assessable: 1, partial: 0.5 };
+
+// "A, B und C"
+function joinList(items) {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`;
+}
+
+/**
+ * One sentence why the recommendation came out (Valentin, 2026-12-14). Built from the rule that decided
+ * (computeScore reason) and the ratings, so it always matches the recommendation; Claude does not know it.
+ */
+function reasonSentence(scorecard, byId, result) {
+  const rated = (type, r) => scorecard.criteria.find((c) => c.type === type && byId[c.id] && byId[c.id].rating === r);
+  const scored = scorecard.criteria.filter((c) => (c.type === 'MUST' || c.type === 'NICE') && byId[c.id]);
+  // Biggest point losses first (weight × missing share), scorecard order on ties.
+  const gaps = scored
+    .filter((c) => GAP_POINTS[byId[c.id].rating])
+    .map((c, i) => ({ c, lost: c.weight * GAP_POINTS[byId[c.id].rating], i }))
+    .sort((a, b) => b.lost - a.lost || a.i - b.i)
+    .slice(0, 3)
+    .map(({ c }) => `${shortTitle(c.title)} ${GAP_LABEL[byId[c.id].rating]}`);
+  const strengths = scored
+    .filter((c) => byId[c.id].rating === 'met')
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => b.c.weight - a.c.weight || a.i - b.i)
+    .slice(0, 3)
+    .map(({ c }) => shortTitle(c.title));
+  const t = scorecard.thresholds || {};
+  const r = result.recommendation;
+  switch (result.reason) {
+    case 'exclude_met':
+      return `Einschätzung Nein, weil das Ausschlusskriterium „${shortTitle(rated('EXCLUDE', 'met').title)}“ zutrifft.`;
+    case 'must_not_met':
+      return `Einschätzung Nein, weil das Pflichtkriterium „${shortTitle(rated('MUST', 'not_met').title)}“ nicht erfüllt ist.`;
+    case 'must_not_assessable':
+      return `Einschätzung Unsicher, weil das Pflichtkriterium „${shortTitle(rated('MUST', 'not_assessable').title)}“ im Lebenslauf nicht beurteilbar ist.`;
+    case 'score_yes':
+      return `Einschätzung Ja, weil der Score ${result.score} die Ja-Grenze von ${t.yes} erreicht${strengths.length ? `; erfüllt sind vor allem ${joinList(strengths)}` : ''}.`;
+    case 'score_unsure':
+      return `Einschätzung Unsicher, weil der Score ${result.score} unter der Ja-Grenze von ${t.yes} liegt${gaps.length ? `: ${joinList(gaps)}` : ''}.`;
+    case 'score_low':
+      return `Einschätzung Nein, weil der Score ${result.score} unter der Grenze von ${t.unsure} liegt${gaps.length ? `: ${joinList(gaps)}` : ''}.`;
+    default:
+      return `Einschätzung ${r}.`;
+  }
+}
+
 /**
  * @param {object} p
  * @param {object} p.scorecard     scorecard of the job (jobTitle, criteria)
@@ -81,7 +135,7 @@ function buildNote({ scorecard, assessment, result, promptVersion, model, date, 
   const lines = [
     ...header({ date, reassessment }),
     `Empfehlung: ${result.recommendation} · Score: ${result.score}/100`,
-    `Zusammenfassung: ${String(assessment.summary).replace(/\s+/g, ' ').trim()}`,
+    `Zusammenfassung: ${String(assessment.summary).replace(/\s+/g, ' ').trim()} ${reasonSentence(scorecard, byId, result)}`,
     '',
     'Kriterien:',
   ];
@@ -150,6 +204,7 @@ if (typeof module !== 'undefined' && module.exports) {
     tagsFor,
     mergeTags,
     formatDate,
+    reasonSentence,
     MANUAL_REVIEW_REASONS,
     NOTE_MAX_LENGTH,
   };

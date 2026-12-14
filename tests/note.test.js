@@ -31,7 +31,7 @@ test('note matches the format from the spec', () => {
   const expected = [
     'KI-Vorabeinschätzung (11.12.2026)',
     'Empfehlung: Unsicher · Score: 78/100',
-    'Zusammenfassung: Langjährige Erfahrung im B2B-SaaS-Vertrieb. Keine Angabe zu Deutschkenntnissen auf C1-Niveau.',
+    'Zusammenfassung: Langjährige Erfahrung im B2B-SaaS-Vertrieb. Keine Angabe zu Deutschkenntnissen auf C1-Niveau. Einschätzung Unsicher, weil das Pflichtkriterium „Deutsch verhandlungssicher“ im Lebenslauf nicht beurteilbar ist.',
     '',
     'Kriterien:',
     '✔ Pflicht – B2B-Neukundenvertrieb >= 3 Jahre: erfüllt',
@@ -110,7 +110,7 @@ test('note contains no evidence quotes, no prompt version, no model, no job titl
 test('note stays within JOIN\'s 2,500 characters even in the worst case', () => {
   const big = require('../scorecards/sales-manager-digital-health.json'); // all criteria + flag
   const worst = {
-    summary: 'z'.repeat(600),
+    summary: 'z'.repeat(800),
     criteria: big.criteria.map((c) => ({ id: c.id, rating: 'partial', evidence: 'y'.repeat(300) })),
     flags: big.flags.map((f) => ({ id: f.id, raised: true, evidence: 'w'.repeat(300) })),
   };
@@ -124,4 +124,34 @@ test('note stays within JOIN\'s 2,500 characters even in the worst case', () => 
 test('manual review note on re-assessment says "Neubewertung"', () => {
   const n = buildManualReviewNote({ scorecard, reason: 'no_text', promptVersion: 'screening-v2', model: 'm', date: new Date('2026-12-11T10:00:00Z'), reassessment: true });
   assert.match(n, /^KI-Vorabeinschätzung – Neubewertung \(11\.12\.2026\)/);
+});
+
+test('reason sentence explains every recommendation rule and names the biggest gaps or strengths', () => {
+  const { reasonSentence } = require('../src/note.js');
+  const sc = {
+    thresholds: { yes: 60, unsure: 35 },
+    criteria: [
+      { id: 'm', type: 'MUST', weight: 3, title: 'Mindestens 3 Jahre B2B-Vertrieb' },
+      { id: 'b', type: 'NICE', weight: 4, title: 'Branchenerfahrung: Firmenfitness, BGM' },
+      { id: 'w', type: 'NICE', weight: 3, title: 'Vertrieb mit wiederkehrenden Umsätzen' },
+      { id: 'f', type: 'NICE', weight: 2, title: 'Führungspotenzial (Head of Sales)' },
+      { id: 'e', type: 'NICE', weight: 1, title: 'Englisch fließend (C1)' },
+      { id: 'x', type: 'EXCLUDE', weight: 1, title: 'Sucht keine Vollzeitstelle' },
+    ],
+  };
+  const by = (r) => Object.fromEntries(Object.entries(r).map(([id, rating]) => [id, { id, rating }]));
+  const base = { m: 'met', b: 'not_met', w: 'partial', f: 'not_assessable', e: 'met', x: 'not_met' };
+  assert.equal(
+    reasonSentence(sc, by(base), { recommendation: 'Unsicher', score: 50, reason: 'score_unsure' }),
+    'Einschätzung Unsicher, weil der Score 50 unter der Ja-Grenze von 60 liegt: Branchenerfahrung nicht erfüllt, Führungspotenzial nicht beurteilbar und Vertrieb mit wiederkehrenden Umsätzen nur teilweise erfüllt.',
+  );
+  assert.equal(
+    reasonSentence(sc, by({ ...base, b: 'met', w: 'met' }), { recommendation: 'Ja', score: 85, reason: 'score_yes' }),
+    'Einschätzung Ja, weil der Score 85 die Ja-Grenze von 60 erreicht; erfüllt sind vor allem Branchenerfahrung, Mindestens 3 Jahre B2B-Vertrieb und Vertrieb mit wiederkehrenden Umsätzen.',
+  );
+  assert.match(reasonSentence(sc, by(base), { recommendation: 'Nein', score: 30, reason: 'score_low' }), /^Einschätzung Nein, weil der Score 30 unter der Grenze von 35 liegt: Branchenerfahrung nicht erfüllt/);
+  assert.equal(reasonSentence(sc, by({ ...base, m: 'not_met' }), { recommendation: 'Nein', score: 20, reason: 'must_not_met' }),
+    'Einschätzung Nein, weil das Pflichtkriterium „Mindestens 3 Jahre B2B-Vertrieb“ nicht erfüllt ist.');
+  assert.equal(reasonSentence(sc, by({ ...base, x: 'met' }), { recommendation: 'Nein', score: 50, reason: 'exclude_met' }),
+    'Einschätzung Nein, weil das Ausschlusskriterium „Sucht keine Vollzeitstelle“ zutrifft.');
 });

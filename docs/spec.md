@@ -116,11 +116,11 @@ Rules:
 - The current city/region of residence is not a protected attribute: use it only to assess a scorecard criterion that explicitly asks for it, and never to infer origin.
 - Do not guess. If the text does not show it, use not_assessable.
 - If the scorecard contains flags, return for each flag whether it applies (raised: true/false) with a short verbatim quote as evidence (empty if none). Flags are hints for the recruiter, not criteria.
-- Write the summary in German, max. 3 sentences, neutral tone.
+- Write the summary in German, 3 to 4 sentences (max. 800 characters), neutral tone: strongest matches first, then the main gaps or open points.
 - You do not make decisions; a human reviews every application.
 ```
 
-Current version: [prompts/screening-v3.md](../prompts/screening-v3.md) (adds: structured output instead of a forced tool, length limits, and – 2026-12-14 – explicit evidence only, language levels "in preparation" do not count, internships/working-student/student assistant jobs are not permanent employment).
+Current version: [prompts/screening-v4.md](../prompts/screening-v4.md) (adds: structured output instead of a forced tool, length limits, and – 2026-12-14 – explicit evidence only, language levels "in preparation" do not count, internships/working-student/student assistant jobs are not permanent employment; summary 3 to 4 sentences, max. 800 characters).
 
 User message: job title + job description text, the scorecard JSON, the screening answers, the anonymised CV text, then the anonymised cover letter (or a note that there is none), each in its own clearly labelled block. "CV text" in the rules above includes the cover letter.
 
@@ -155,7 +155,7 @@ User message: job title + job description text, the scorecard JSON, the screenin
         }
       }
     },
-    "summary": { "type": "string", "maxLength": 600 }
+    "summary": { "type": "string", "maxLength": 800 }
   }
 }
 ```
@@ -200,7 +200,7 @@ In JOIN, notes and tags belong to the **candidate**, not to the application. A c
 ```text
 KI-Vorabeinschätzung (<date>)
 Empfehlung: Ja | Unsicher | Nein · Score: 78/100
-Zusammenfassung: <summary>
+Zusammenfassung: <summary> <reason sentence, built by the code: "Einschätzung Unsicher, weil der Score 50 unter der Ja-Grenze von 60 liegt: <up to 3 biggest gaps>." – for Ja the up to 3 heaviest met criteria, for Nein/Unsicher by a MUST or EXCLUDE rule that criterion>
 
 Kriterien:
 ✔ Pflicht – B2B sales >= 3 years: erfüllt

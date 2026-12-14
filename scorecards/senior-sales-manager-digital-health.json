@@ -15,7 +15,7 @@
     {
       "id": "branchenerfahrung",
       "type": "NICE",
-      "weight": 3,
+      "weight": 4,
       "title": "Branchenerfahrung: Firmenfitness, BGM, Digital Health, Arbeitsschutz",
       "description": "Positionen bei Anbietern wie Egym Wellpass, Hansefit oder Urban Sports Club (Firmenkunden), bei BGM-Dienstleistern, im BGM von Krankenkassen, bei BG-nahen oder Arbeitsschutz-Dienstleistern oder bei Digital-Health-Anbietern für Unternehmen.",
       "source": "cv"
@@ -50,14 +50,6 @@
       "weight": 2,
       "title": "Führungspotenzial (Head of Sales)",
       "description": "Teamleitung, Mentoring oder Einarbeitung von Kolleg:innen, Aufbau von Prozessen oder Playbooks.",
-      "source": "cv"
-    },
-    {
-      "id": "crm-tools",
-      "type": "NICE",
-      "weight": 1,
-      "title": "Erfahrung mit CRM-Tools",
-      "description": "HubSpot, Salesforce, Pipedrive o. ä.",
       "source": "cv"
     },
     {
@@ -104,6 +96,6 @@
   ],
   "thresholds": {
     "yes": 60,
-    "unsure": 40
+    "unsure": 35
   }
 }

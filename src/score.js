@@ -63,7 +63,7 @@ function validateAssessment(assessment, scorecard) {
   const errors = [];
   if (!assessment || typeof assessment !== 'object') return ['assessment missing'];
   if (typeof assessment.summary !== 'string' || !assessment.summary.trim()) errors.push('summary missing');
-  else if (assessment.summary.length > 600) errors.push('summary longer than 600 characters');
+  else if (assessment.summary.length > 800) errors.push('summary longer than 800 characters');
   if (!Array.isArray(assessment.criteria)) {
     errors.push('criteria missing');
     return errors;
