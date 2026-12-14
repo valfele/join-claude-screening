@@ -37,6 +37,6 @@ The spec describes a manual-trigger sub-workflow per job id. Implemented more si
 
 ## Error alert (Teams, 2026-12-11)
 
-- Test message via `node scripts/test-teams.mjs` → HTTP 202.
+- Test message via `npm run teams:check` → HTTP 202.
 - Run with an application in error (Test II, CV download 404) → node "Fehlermeldung an Teams" sent 1 message (execution 17).
 - Error workflow (run aborts as a whole) is published and set as error workflow; not forced yet (n8n only triggers it for scheduled runs).

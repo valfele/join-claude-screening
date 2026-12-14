@@ -128,10 +128,10 @@ test('validateAssessment rejects missing, unknown, duplicate and invalid criteri
 });
 
 test('validateAssessment enforces length limits and required summary', () => {
-  const long = assessment(ALL_MET, 'x'.repeat(601));
+  const long = assessment(ALL_MET, 'x'.repeat(801));
   long.criteria[0].evidence = 'y'.repeat(301);
   const errors = validateAssessment(long, scorecard);
-  assert.ok(errors.includes('summary longer than 600 characters'));
+  assert.ok(errors.includes('summary longer than 800 characters'));
   assert.ok(errors.includes('criterion b2b-sales: evidence longer than 300 characters'));
   assert.ok(validateAssessment(assessment(ALL_MET, ''), scorecard).includes('summary missing'));
   assert.deepEqual(validateAssessment(null, scorecard), ['assessment missing']);

@@ -63,7 +63,7 @@ test('flag not raised -> no hint tag, no Hinweise block', () => {
   assert.doesNotMatch(note, /Hinweise:/);
 });
 
-test('note shows Hinweise block before the footer, incl. "nur auf diese Stelle" for neverReject', () => {
+test('note ends with the Hinweise block (flag title, no evidence), incl. "nur auf diese Stelle" for neverReject', () => {
   const assessment = seniorAssessment({ 'b2b-vertrieb-3-jahre': 'not_met' }, true, '2 Jahre Inside Sales');
   const note = buildNote({
     scorecard: senior,
@@ -76,7 +76,7 @@ test('note shows Hinweise block before the footer, incl. "nur auf diese Stelle" 
   });
   assert.match(
     note,
-    /\n\nHinweise:\n⚑ Weniger als 3 Jahre B2B-Vertrieb – "2 Jahre Inside Sales"\n  → Die Empfehlung bezieht sich nur auf diese Stelle\.\n\nHinweis: Automatisch erstellte Empfehlung\. Die Entscheidung trifft ein Mensch\.$/,
+    /\n\nHinweise:\n⚑ Weniger als 3 Jahre B2B-Vertrieb\n  → Die Empfehlung bezieht sich nur auf diese Stelle\.$/,
   );
 });
 
@@ -92,7 +92,7 @@ test('flag without neverReject has no "nur auf diese Stelle" line', () => {
     date: new Date(),
     flags: raisedFlags(sc, assessment),
   });
-  assert.match(note, /⚑ Weniger als 3 Jahre B2B-Vertrieb\n\nHinweis:/);
+  assert.match(note, /⚑ Weniger als 3 Jahre B2B-Vertrieb$/);
   assert.doesNotMatch(note, /nur auf diese Stelle/);
 });
 

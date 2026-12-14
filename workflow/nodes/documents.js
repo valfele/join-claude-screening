@@ -4,6 +4,9 @@
 // @include src/prompt.js
 const zlib = require('zlib');
 const app = $input.first().json.data;
+if ($('Einzeln verarbeiten').first().json.storedWrite) {
+  return [{ json: { kind: 'cv', storedWrite: true }, pairedItem: { item: 0 } }]; // stored result: no download needed
+}
 const out = [];
 for (const [kind, type] of [['cv', 'CV'], ['coverLetter', 'COVER_LETTER']]) {
   const doc = (app.documents || []).find((d) => d.type === type);

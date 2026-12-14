@@ -29,20 +29,17 @@ test('note matches the format from the spec', () => {
   assert.deepEqual(result, { score: 78, recommendation: 'Unsicher', reason: 'must_not_assessable' });
 
   const expected = [
-    'KI-Vorabeinschätzung (screening-v1, claude-sonnet-test, 11.12.2026)',
-    'Stelle: Test Sales Manager (m/w/d)',
+    'KI-Vorabeinschätzung (11.12.2026)',
     'Empfehlung: Unsicher · Score: 78/100',
-    'Zusammenfassung: Langjährige Erfahrung im B2B-SaaS-Vertrieb. Keine Angabe zu Deutschkenntnissen auf C1-Niveau.',
+    'Zusammenfassung: Langjährige Erfahrung im B2B-SaaS-Vertrieb. Keine Angabe zu Deutschkenntnissen auf C1-Niveau. Einschätzung Unsicher, weil das Pflichtkriterium „Deutsch verhandlungssicher“ im Lebenslauf nicht beurteilbar ist.',
     '',
     'Kriterien:',
-    '✔ B2B-Neukundenvertrieb >= 3 Jahre (MUST, x3): erfüllt – "Seit über 6 Jahren im B2B-Neukundenvertrieb"',
-    '? Deutsch verhandlungssicher (MUST, x1): nicht beurteilbar',
-    "✔ Subscription-/SaaS-Vertrieb (NICE, x2): erfüllt – \"Vertrieb einer SaaS-Lösung für 'Mitarbeiter-Benefits'\"",
-    '◐ Markt Corporate Wellbeing / BGM (NICE, x2): teilweise – "Corporate-Wellbeing-Plattform"',
-    '✔ Wohnort im Vertriebsgebiet Süd (NICE, x1): erfüllt – "Stuttgart"',
-    '✘ Laufendes Wettbewerbsverbot (EXCLUDE, x1): nicht erfüllt',
-    '',
-    'Hinweis: Automatisch erstellte Empfehlung. Die Entscheidung trifft ein Mensch.',
+    '✔ Pflicht – B2B-Neukundenvertrieb >= 3 Jahre: erfüllt',
+    '? Pflicht – Deutsch verhandlungssicher: nicht beurteilbar',
+    '✔ Subscription-/SaaS-Vertrieb: erfüllt',
+    '◐ Markt Corporate Wellbeing / BGM: teilweise',
+    '✔ Wohnort im Vertriebsgebiet Süd: erfüllt',
+    '✔ Ausschluss – Laufendes Wettbewerbsverbot: trifft nicht zu',
   ].join('\n');
 
   assert.equal(buildNote({ ...base, result }), expected);
@@ -51,7 +48,7 @@ test('note matches the format from the spec', () => {
 test('re-assessment note says "Neubewertung"', () => {
   const result = computeScore(scorecard, assessment);
   const note = buildNote({ ...base, result, reassessment: true });
-  assert.match(note.split('\n')[0], /^KI-Vorabeinschätzung – Neubewertung \(screening-v1, claude-sonnet-test, 11\.12\.2026\)$/);
+  assert.match(note.split('\n')[0], /^KI-Vorabeinschätzung – Neubewertung \(11\.12\.2026\)$/);
 });
 
 test('date is formatted in Berlin time', () => {
@@ -64,12 +61,9 @@ test('manual review note', () => {
   assert.equal(
     note,
     [
-      'KI-Vorabeinschätzung (screening-v1, claude-sonnet-test, 11.12.2026)',
-      'Stelle: Test Sales Manager (m/w/d)',
+      'KI-Vorabeinschätzung (11.12.2026)',
       'Empfehlung: keine – bitte manuell prüfen',
       'Grund: Aus dem Lebenslauf ließ sich kein Text auslesen (z. B. eingescannte PDF oder Bild).',
-      '',
-      'Hinweis: Automatisch erstellte Empfehlung. Die Entscheidung trifft ein Mensch.',
     ].join('\n'),
   );
 });
@@ -104,30 +98,60 @@ test('mergeTags replaces only this job\'s KI tag, keeps manual tags and other jo
   assert.deepEqual(mergeTags(undefined, 'KI Senior: Ja', senior), ['KI Senior: Ja']);
 });
 
-test('evidence in the note is shortened to 100 characters', () => {
-  const long = { ...assessment, criteria: assessment.criteria.map((c) => ({ ...c, evidence: c.evidence ? 'x'.repeat(300) : '' })) };
-  const note = buildNote({ ...base, assessment: long, result: computeScore(scorecard, long) });
-  const line = note.split('\n').find((l) => l.startsWith('✔ B2B'));
-  assert.equal(line, `✔ B2B-Neukundenvertrieb >= 3 Jahre (MUST, x3): erfüllt – "${'x'.repeat(99)}…"`);
+test('note contains no evidence quotes, no prompt version, no model, no job title, no footer', () => {
+  const note = buildNote({ ...base, result: computeScore(scorecard, assessment) });
+  for (const c of assessment.criteria) if (c.evidence) assert.ok(!note.includes(c.evidence), c.id);
+  assert.doesNotMatch(note, /screening-v1|claude-sonnet-test|Stelle:|Automatisch erstellte|MUST|NICE|EXCLUDE/);
+  // EXCLUDE that applies reads "trifft zu" with ✘
+  const ex = { ...assessment, criteria: assessment.criteria.map((c) => (c.id === 'non-compete' ? { ...c, rating: 'met' } : c)) };
+  assert.match(buildNote({ ...base, assessment: ex, result: computeScore(scorecard, ex) }), /✘ Ausschluss – Laufendes Wettbewerbsverbot: trifft zu/);
 });
 
 test('note stays within JOIN\'s 2,500 characters even in the worst case', () => {
-  const big = require('../scorecards/sales-manager-digital-health.json'); // 13 criteria + flag
+  const big = require('../scorecards/sales-manager-digital-health.json'); // all criteria + flag
   const worst = {
-    summary: 'z'.repeat(600),
+    summary: 'z'.repeat(800),
     criteria: big.criteria.map((c) => ({ id: c.id, rating: 'partial', evidence: 'y'.repeat(300) })),
     flags: big.flags.map((f) => ({ id: f.id, raised: true, evidence: 'w'.repeat(300) })),
   };
   const flags = big.flags.map((f) => ({ ...f, evidence: 'w'.repeat(300), neverReject: true }));
   const note = buildNote({ ...base, scorecard: big, assessment: worst, result: computeScore(big, worst), flags });
   assert.ok(note.length <= NOTE_MAX_LENGTH, `note has ${note.length} characters`);
-  assert.ok(note.endsWith('Die Entscheidung trifft ein Mensch.'));
-  assert.match(note, /Stelle: Sales Manager Digital Health \(m\/w\/d\)/);
   // all criteria are still listed
   for (const c of big.criteria) assert.ok(note.includes(c.title), c.title);
 });
 
 test('manual review note on re-assessment says "Neubewertung"', () => {
   const n = buildManualReviewNote({ scorecard, reason: 'no_text', promptVersion: 'screening-v2', model: 'm', date: new Date('2026-12-11T10:00:00Z'), reassessment: true });
-  assert.match(n, /^KI-Vorabeinschätzung – Neubewertung \(screening-v2, m, 11\.12\.2026\)/);
+  assert.match(n, /^KI-Vorabeinschätzung – Neubewertung \(11\.12\.2026\)/);
+});
+
+test('reason sentence explains every recommendation rule and names the biggest gaps or strengths', () => {
+  const { reasonSentence } = require('../src/note.js');
+  const sc = {
+    thresholds: { yes: 60, unsure: 35 },
+    criteria: [
+      { id: 'm', type: 'MUST', weight: 3, title: 'Mindestens 3 Jahre B2B-Vertrieb' },
+      { id: 'b', type: 'NICE', weight: 4, title: 'Branchenerfahrung: Firmenfitness, BGM' },
+      { id: 'w', type: 'NICE', weight: 3, title: 'Vertrieb mit wiederkehrenden Umsätzen' },
+      { id: 'f', type: 'NICE', weight: 2, title: 'Führungspotenzial (Head of Sales)' },
+      { id: 'e', type: 'NICE', weight: 1, title: 'Englisch fließend (C1)' },
+      { id: 'x', type: 'EXCLUDE', weight: 1, title: 'Sucht keine Vollzeitstelle' },
+    ],
+  };
+  const by = (r) => Object.fromEntries(Object.entries(r).map(([id, rating]) => [id, { id, rating }]));
+  const base = { m: 'met', b: 'not_met', w: 'partial', f: 'not_assessable', e: 'met', x: 'not_met' };
+  assert.equal(
+    reasonSentence(sc, by(base), { recommendation: 'Unsicher', score: 50, reason: 'score_unsure' }),
+    'Einschätzung Unsicher, weil der Score 50 unter der Ja-Grenze von 60 liegt: Branchenerfahrung nicht erfüllt, Führungspotenzial nicht beurteilbar und Vertrieb mit wiederkehrenden Umsätzen nur teilweise erfüllt.',
+  );
+  assert.equal(
+    reasonSentence(sc, by({ ...base, b: 'met', w: 'met' }), { recommendation: 'Ja', score: 85, reason: 'score_yes' }),
+    'Einschätzung Ja, weil der Score 85 die Ja-Grenze von 60 erreicht; erfüllt sind vor allem Branchenerfahrung, Mindestens 3 Jahre B2B-Vertrieb und Vertrieb mit wiederkehrenden Umsätzen.',
+  );
+  assert.match(reasonSentence(sc, by(base), { recommendation: 'Nein', score: 30, reason: 'score_low' }), /^Einschätzung Nein, weil der Score 30 unter der Grenze von 35 liegt: Branchenerfahrung nicht erfüllt/);
+  assert.equal(reasonSentence(sc, by({ ...base, m: 'not_met' }), { recommendation: 'Nein', score: 20, reason: 'must_not_met' }),
+    'Einschätzung Nein, weil das Pflichtkriterium „Mindestens 3 Jahre B2B-Vertrieb“ nicht erfüllt ist.');
+  assert.equal(reasonSentence(sc, by({ ...base, x: 'met' }), { recommendation: 'Nein', score: 50, reason: 'exclude_met' }),
+    'Einschätzung Nein, weil das Ausschlusskriterium „Sucht keine Vollzeitstelle“ zutrifft.');
 });

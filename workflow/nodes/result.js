@@ -9,6 +9,7 @@ const prep = $('Anonymisieren + Prompt').item.json;
 const ctx = $('Einzeln verarbeiten').item.json;
 const scorecard = ctx.scorecard;
 const allow = new Set(String($env.JOIN_JOB_IDS || '').split(',').map((s) => s.trim()).filter(Boolean));
+const dryRun = new Set(String($env.DRY_RUN_JOB_IDS || '').split(',').map((s) => s.trim()).filter(Boolean)); // jobs still in the dry run: never written
 const promptVersion = String($env.PROMPT_VERSION || PROMPT_VERSION_DEFAULT).trim();
 const configuredModel = prep.mode === 'live' ? String($env.ANTHROPIC_MODEL || '').trim() : MOCK_MODEL;
 const date = new Date();
@@ -31,10 +32,11 @@ const canWrite = (status) =>
   String($env.WRITE_BACK || 'false').trim() === 'true' &&
   prep.mode === 'live' && // results of the test mode are never written to JOIN
   allow.has(String(prep.jobId)) &&
+  !dryRun.has(String(prep.jobId)) &&
   (status === 'done' || status === 'manual_review');
 
 function manualReview(reason, extra = {}) {
-  const noteText = buildManualReviewNote({ scorecard, reason, promptVersion, model: base.model, date, reassessment: Boolean(ctx.reassessment) });
+  const noteText = buildManualReviewNote({ scorecard, reason, promptVersion, model: base.model, date, reassessment: Boolean(ctx.reassessmentNote) });
   const newTags = tagsFor('manual_review', scorecard);
   return {
     json: {
@@ -52,6 +54,34 @@ function manualReview(reason, extra = {}) {
 }
 
 if (prep.route === 'error') return { json: { ...base, status: 'error', step: prep.step, errorMessage: prep.errorMessage, writeBack: false } };
+if (prep.route === 'stored') {
+  // result from an earlier (dry) run, written unchanged; the candidate's current JOIN tags are kept
+  const st = ctx.stored;
+  const newTags = JSON.parse(st.tagsJson || '[]');
+  return {
+    json: {
+      ...base,
+      promptVersion: st.promptVersion,
+      model: st.model,
+      thinking: st.thinking || '',
+      inputHash: st.inputHash || '',
+      attempts: Number(st.attempts || 1),
+      status: st.status,
+      recommendation: st.recommendation,
+      score: st.score,
+      reason: st.reason,
+      tokensIn: Number(st.tokensIn || 0),
+      tokensOut: Number(st.tokensOut || 0),
+      criteriaJson: st.criteriaJson || '',
+      flagsJson: st.flagsJson || '',
+      noteText: st.noteText,
+      newTags,
+      tags: mergeTags(prep.existingTags, newTags, scorecard),
+      storedWrite: true,
+      writeBack: canWrite(st.status),
+    },
+  };
+}
 if (prep.route === 'skip') return { json: { ...base, status: 'skipped', recommendation: '', reason: prep.reason, writeBack: false } };
 if (prep.route === 'manual') return manualReview(prep.reason);
 
@@ -84,7 +114,7 @@ if (errors.length) {
 const model = res.model || configuredModel;
 const score = computeScore(scorecard, res.assessment);
 const flags = raisedFlags(scorecard, res.assessment);
-const noteText = buildNote({ scorecard, assessment: res.assessment, result: score, promptVersion, model, date, flags, reassessment: Boolean(ctx.reassessment) });
+const noteText = buildNote({ scorecard, assessment: res.assessment, result: score, promptVersion, model, date, flags, reassessment: Boolean(ctx.reassessmentNote) });
 const newTags = tagsFor(score.recommendation, scorecard, flags);
 return {
   json: {

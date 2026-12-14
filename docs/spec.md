@@ -116,9 +116,11 @@ Rules:
 - The current city/region of residence is not a protected attribute: use it only to assess a scorecard criterion that explicitly asks for it, and never to infer origin.
 - Do not guess. If the text does not show it, use not_assessable.
 - If the scorecard contains flags, return for each flag whether it applies (raised: true/false) with a short verbatim quote as evidence (empty if none). Flags are hints for the recruiter, not criteria.
-- Write the summary in German, max. 3 sentences, neutral tone.
+- Write the summary in German, 3 to 4 sentences (max. 800 characters), neutral tone: strongest matches first, then the main gaps or open points.
 - You do not make decisions; a human reviews every application.
 ```
+
+Current version: [prompts/screening-v4.md](../prompts/screening-v4.md) (adds: structured output instead of a forced tool, length limits, and – 2026-12-14 – explicit evidence only, language levels "in preparation" do not count, internships/working-student/student assistant jobs are not permanent employment; summary 3 to 4 sentences, max. 800 characters).
 
 User message: job title + job description text, the scorecard JSON, the screening answers, the anonymised CV text, then the anonymised cover letter (or a note that there is none), each in its own clearly labelled block. "CV text" in the rules above includes the cover letter.
 
@@ -153,7 +155,7 @@ User message: job title + job description text, the scorecard JSON, the screenin
         }
       }
     },
-    "summary": { "type": "string", "maxLength": 600 }
+    "summary": { "type": "string", "maxLength": 800 }
   }
 }
 ```
@@ -196,28 +198,28 @@ In JOIN, notes and tags belong to the **candidate**, not to the application. A c
 **Note** (candidate note via JOIN "Create a candidate note"; German, plain text)
 
 ```text
-KI-Vorabeinschätzung (screening-v1, <model id>, <date>)
-Stelle: <jobTitle>
+KI-Vorabeinschätzung (<date>)
 Empfehlung: Ja | Unsicher | Nein · Score: 78/100
-Zusammenfassung: <summary>
+Zusammenfassung: <summary> <reason sentence, built by the code: "Einschätzung Unsicher, weil der Score 50 unter der Ja-Grenze von 60 liegt: <up to 3 biggest gaps>." – for Ja the up to 3 heaviest met criteria, for Nein/Unsicher by a MUST or EXCLUDE rule that criterion>
 
 Kriterien:
-✔ B2B sales >= 3 years (MUST, x3): erfüllt – "<evidence>"
-◐ Corporate wellbeing market (NICE, x2): teilweise – "<evidence>"
-✘ ... : nicht erfüllt
-? ... : nicht beurteilbar
+✔ Pflicht – B2B sales >= 3 years: erfüllt
+◐ Corporate wellbeing market: teilweise
+✘ ...: nicht erfüllt
+? ...: nicht beurteilbar
+✔ Ausschluss – Sucht keine Vollzeitstelle: trifft nicht zu
 
 Hinweise:
-⚑ Weniger als 3 Jahre B2B-Vertrieb – "<evidence>"
+⚑ Weniger als 3 Jahre B2B-Vertrieb
   → Die Empfehlung bezieht sich nur auf diese Stelle.
-
-Hinweis: Automatisch erstellte Empfehlung. Die Entscheidung trifft ein Mensch.
 ```
+
+- Short format (Valentin, 2026-12-14): date only in the header (prompt version, model id and job are in the processing log; the job is clear from the tag), no evidence quotes and no footer in the note. MUST criteria are marked "Pflicht –", NICE criteria have no marker, EXCLUDE criteria read "Ausschluss – … : trifft zu / trifft nicht zu".
 
 - The "Hinweise" block appears only if at least one flag is raised; the "→ … nur auf diese Stelle" line only for flags with `neverReject: true`.
 
 - Notes must not contain the anonymised CV text or the raw prompt.
-- JOIN limits: max. 2,500 characters per note, notes cannot be edited, max. 50 notes per candidate. Evidence in the note is shortened to 100 characters (`…`); if the note is still too long, evidence is shortened further and finally omitted. The full evidence stays in the processing log. A re-assessment adds a new note (the old one stays).
+- JOIN limits: max. 2,500 characters per note, notes cannot be edited, max. 50 notes per candidate. A note longer than that is cut (`…`). The evidence quotes stay in the processing log and in the review report. A re-assessment adds a new note (the old one stays).
 - Note endpoint: `POST /v3/candidates/{candidateId}/notes` with `{ "content": "<note>" }`.
 
 ## Reliability
@@ -228,7 +230,7 @@ The workflow must be safe to re-run at any time: no application is assessed twic
 - **Re-assessment:** only on demand (e.g. after a scorecard change) via a manual-trigger sub-workflow that takes a job id; the new note says "Neubewertung".
 - **Retries:** JOIN and Anthropic calls retry 3x with exponential backoff on 429/5xx; respect `Retry-After`. Invalid JSON from Claude → one retry, then `KI <label>: manual review`.
 - **Rate limits:** process applications sequentially (batch size 1) or with a small concurrency (max. 3); check JOIN's documented rate limits.
-- **Error alerting:** Teams message to a channel via a Teams "Workflows" webhook (`TEAMS_WEBHOOK_URL` in `.env`, treated like a secret), application id + step, no personal data: one message per run listing applications that ended with status `error`, plus an n8n error workflow "JOIN KI-Screening – Fehlermeldung" when a run fails as a whole. Errors are also always kept in the processing log (status `error`, step, message) and failed runs under n8n *Executions* (14 days).
+- **Run messages and error alerting:** Teams message to a channel via a Teams "Workflows" webhook (`TEAMS_WEBHOOK_URL` in `.env`, treated like a secret), no personal data: one message per run in which at least one application was processed (counts per job and recommendation, dry run or written to JOIN, Claude usage, and the application id + step of every application that ended with status `error`; runs without new applications send nothing – Valentin, 2026-12-14), plus an n8n error workflow "JOIN KI-Screening – Fehlermeldung" when a run fails as a whole. Errors are also always kept in the processing log (status `error`, step, message) and failed runs under n8n *Executions* (14 days).
 - **Logging:** n8n execution data for this workflow must not be kept longer than 14 days (set "save execution data" accordingly), because executions contain CV text.
 - **Cost:** one assessment is roughly a few thousand input tokens and < 1,000 output tokens, i.e. a few cents per application with a Sonnet-class model; set a monthly spend limit in the Anthropic console.
 
@@ -237,10 +239,11 @@ The workflow must be safe to re-run at any time: no application is assessed twic
 Until every gate below is checked, the workflow runs on dummy data only and stays switched off for live jobs.
 
 - [x] Data processing agreement (DPA/AVV) with Anthropic for the API key in use (Deep Care IT) – confirmed by Valentin 2026-12-11
-- [ ] DPA with JOIN (Valentin)
+- [x] DPA with JOIN (Valentin) – confirmed 2026-12-14
 - [x] Privacy notice in the JOIN application form mentions AI-assisted pre-screening and that a human decides (Valentin) – confirmed 2026-12-11
 - [x] Short data protection impact assessment (DPIA) for AI-assisted applicant screening (Valentin + data protection officer) – confirmed 2026-12-11
-- [ ] Users who see `KI:` tags briefed on what the assessment can and cannot do (AI literacy, EU AI Act Art. 4)
+- [x] Users who see `KI:` tags briefed on what the assessment can and cannot do (AI literacy, EU AI Act Art. 4) – confirmed 2026-12-14
+- [x] Valentin accepts processing the existing live applications for evaluation only, no decisions based on it – confirmed 2026-12-14
 
 Design guardrails the build must keep:
 

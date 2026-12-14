@@ -1,9 +1,9 @@
-// Claude request (prompt screening-v2) and response parsing.
-// Spec: docs/spec.md -> "Claude call"; texts must match prompts/screening-v2.md (checked by tests/prompt.test.js).
+// Claude request (prompt screening-v4) and response parsing.
+// Spec: docs/spec.md -> "Claude call"; texts must match prompts/screening-v4.md (checked by tests/prompt.test.js).
 // Structured JSON output via output_config.format (current Sonnet rejects forced tool_choice and temperature).
 // Pure functions, no imports: copied 1:1 into an n8n Code node.
 
-const PROMPT_VERSION_DEFAULT = 'screening-v2';
+const PROMPT_VERSION_DEFAULT = 'screening-v4';
 
 const SYSTEM_PROMPT = `You support a recruiter at Deep Care GmbH by pre-assessing a job application against a scorecard.
 Rules:
@@ -12,9 +12,12 @@ Rules:
 - Never infer or use age, gender, origin, nationality, religion, disability, family status, appearance or any other protected attribute. Ignore such information if present.
 - The current city/region of residence is not a protected attribute: use it only to assess a scorecard criterion that explicitly asks for it, and never to infer origin.
 - Do not guess. If the text does not show it, use not_assessable.
+- Rate a criterion met only if the text explicitly shows it; do not infer it from a job title or an employer's name alone.
+- Language levels: a certificate or level that is in preparation, planned or not yet completed does not count as reached. Rate by the level actually reached and do not present the target level as reached in the summary.
+- Internships, working-student jobs and student assistant positions are not permanent employment. Do not count them as years of professional experience or as permanent positions, and call them what they are in the summary.
 - If the scorecard contains flags, return for each flag whether it applies (raised: true/false) with a short verbatim quote as evidence (empty if none). Flags are hints for the recruiter, not criteria.
 - Keep each evidence quote under 300 characters.
-- Write the summary in German, max. 3 sentences (max. 600 characters), neutral tone.
+- Write the summary in German, 3 to 4 sentences (max. 800 characters), neutral tone: the strongest matches for this job first, then the main gaps or open points.
 - You do not make decisions; a human reviews every application.`;
 
 const USER_TEMPLATE = `<job>

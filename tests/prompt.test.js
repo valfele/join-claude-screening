@@ -20,7 +20,7 @@ const allScorecards = fs
 const norm = (s) => s.replace(/\s+/g, ' ').trim();
 const lower = (s) => s.toLocaleLowerCase('de-DE');
 
-test('system prompt, user template and schema match prompts/screening-v2.md', () => {
+test('system prompt, user template and schema match the current prompt file (prompts/<PROMPT_VERSION_DEFAULT>.md)', () => {
   const md = fs.readFileSync(path.join(ROOT, 'prompts', `${P.PROMPT_VERSION_DEFAULT}.md`), 'utf8').replace(/\r\n?/g, '\n');
   const blocks = [...md.matchAll(/```(\w+)\n([\s\S]*?)\n```/g)].map((m) => ({ lang: m[1], body: m[2] }));
   const text = blocks.filter((b) => b.lang === 'text');

@@ -25,12 +25,16 @@ const MANUAL_REVIEW_REASONS = {
   no_scorecard: 'Für diese Stelle ist keine Scorecard hinterlegt.',
 };
 
-const FOOTER = 'Hinweis: Automatisch erstellte Empfehlung. Die Entscheidung trifft ein Mensch.';
+// Exclusion criteria read the other way round: "met" is bad.
+const EXCLUDE_LINE = {
+  met: { symbol: '✘', label: 'trifft zu' },
+  partial: { symbol: '◐', label: 'teilweise' },
+  not_met: { symbol: '✔', label: 'trifft nicht zu' },
+  not_assessable: { symbol: '?', label: 'nicht beurteilbar' },
+};
 
 // JOIN limit for candidate notes
 const NOTE_MAX_LENGTH = 2500;
-// Evidence length in the note; shortened further if the note would exceed the JOIN limit
-const EVIDENCE_LENGTHS = [100, 50, 0];
 
 // "11.12.2026" in Berlin time
 function formatDate(date) {
@@ -42,30 +46,83 @@ function formatDate(date) {
   }).format(date instanceof Date ? date : new Date(date));
 }
 
-function header({ promptVersion, model, date, reassessment, jobTitle }) {
+// Short header (Valentin, 2026-12-14): date only. Prompt version and model stay in the processing log.
+function header({ date, reassessment }) {
   const title = reassessment ? 'KI-Vorabeinschätzung – Neubewertung' : 'KI-Vorabeinschätzung';
-  return [`${title} (${promptVersion}, ${model}, ${formatDate(date)})`, `Stelle: ${jobTitle}`];
+  return [`${title} (${formatDate(date)})`];
 }
 
-// Evidence on one line, without quotes that would break the "…" wrapper, at most maxLength characters.
-function cleanEvidence(s, maxLength) {
-  const text = String(s || '')
-    .replace(/\s+/g, ' ')
-    .replace(/["“”„]/g, "'")
-    .trim();
-  if (maxLength === 0) return '';
-  return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
+// One line per criterion: met / partial / not met, no evidence quotes (they stay in the processing log).
+function criterionLine(c, rating) {
+  if (c.type === 'EXCLUDE') {
+    const { symbol, label } = EXCLUDE_LINE[rating];
+    return `${symbol} Ausschluss – ${c.title}: ${label}`;
+  }
+  const { symbol, label } = RATING_LINE[rating];
+  return `${symbol} ${c.type === 'MUST' ? 'Pflicht – ' : ''}${c.title}: ${label}`;
 }
 
-const withEvidence = (text, evidence) => (evidence ? `${text} – "${evidence}"` : text);
+
+// Short criterion name for the reason sentence: "Branchenerfahrung: Firmenfitness, …" -> "Branchenerfahrung".
+function shortTitle(title) {
+  return String(title).split(':')[0].replace(/\s*\([^)]*\)/g, '').trim();
+}
+
+const GAP_LABEL = { not_met: 'nicht erfüllt', partial: 'nur teilweise erfüllt', not_assessable: 'nicht beurteilbar' };
+const GAP_POINTS = { not_met: 1, not_assessable: 1, partial: 0.5 };
+
+// "A, B und C"
+function joinList(items) {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} und ${items[items.length - 1]}`;
+}
+
+/**
+ * One sentence why the recommendation came out (Valentin, 2026-12-14). Built from the rule that decided
+ * (computeScore reason) and the ratings, so it always matches the recommendation; Claude does not know it.
+ */
+function reasonSentence(scorecard, byId, result) {
+  const rated = (type, r) => scorecard.criteria.find((c) => c.type === type && byId[c.id] && byId[c.id].rating === r);
+  const scored = scorecard.criteria.filter((c) => (c.type === 'MUST' || c.type === 'NICE') && byId[c.id]);
+  // Biggest point losses first (weight × missing share), scorecard order on ties.
+  const gaps = scored
+    .filter((c) => GAP_POINTS[byId[c.id].rating])
+    .map((c, i) => ({ c, lost: c.weight * GAP_POINTS[byId[c.id].rating], i }))
+    .sort((a, b) => b.lost - a.lost || a.i - b.i)
+    .slice(0, 3)
+    .map(({ c }) => `${shortTitle(c.title)} ${GAP_LABEL[byId[c.id].rating]}`);
+  const strengths = scored
+    .filter((c) => byId[c.id].rating === 'met')
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => b.c.weight - a.c.weight || a.i - b.i)
+    .slice(0, 3)
+    .map(({ c }) => shortTitle(c.title));
+  const t = scorecard.thresholds || {};
+  const r = result.recommendation;
+  switch (result.reason) {
+    case 'exclude_met':
+      return `Einschätzung Nein, weil das Ausschlusskriterium „${shortTitle(rated('EXCLUDE', 'met').title)}“ zutrifft.`;
+    case 'must_not_met':
+      return `Einschätzung Nein, weil das Pflichtkriterium „${shortTitle(rated('MUST', 'not_met').title)}“ nicht erfüllt ist.`;
+    case 'must_not_assessable':
+      return `Einschätzung Unsicher, weil das Pflichtkriterium „${shortTitle(rated('MUST', 'not_assessable').title)}“ im Lebenslauf nicht beurteilbar ist.`;
+    case 'score_yes':
+      return `Einschätzung Ja, weil der Score ${result.score} die Ja-Grenze von ${t.yes} erreicht${strengths.length ? `; erfüllt sind vor allem ${joinList(strengths)}` : ''}.`;
+    case 'score_unsure':
+      return `Einschätzung Unsicher, weil der Score ${result.score} unter der Ja-Grenze von ${t.yes} liegt${gaps.length ? `: ${joinList(gaps)}` : ''}.`;
+    case 'score_low':
+      return `Einschätzung Nein, weil der Score ${result.score} unter der Grenze von ${t.unsure} liegt${gaps.length ? `: ${joinList(gaps)}` : ''}.`;
+    default:
+      return `Einschätzung ${r}.`;
+  }
+}
 
 /**
  * @param {object} p
  * @param {object} p.scorecard     scorecard of the job (jobTitle, criteria)
  * @param {object} p.assessment    validated Claude output { criteria, summary }
  * @param {object} p.result        computeScore() result { score, recommendation }
- * @param {string} p.promptVersion e.g. "screening-v1"
- * @param {string} p.model         Claude model id
+ * @param {string} [p.promptVersion] not shown in the note (kept in the processing log)
+ * @param {string} [p.model]         not shown in the note (kept in the processing log)
  * @param {Date|string} p.date     time of the assessment
  * @param {boolean} [p.reassessment] true for a re-assessment on demand
  * @param {Array} [p.flags]        raisedFlags() result; shown as "Hinweise" block
@@ -75,37 +132,24 @@ function buildNote({ scorecard, assessment, result, promptVersion, model, date, 
   const byId = {};
   for (const item of assessment.criteria) byId[item.id] = item;
 
-  const build = (maxEvidence) => {
-    const lines = [
-      ...header({ promptVersion, model, date, reassessment, jobTitle: scorecard.jobTitle }),
-      `Empfehlung: ${result.recommendation} · Score: ${result.score}/100`,
-      `Zusammenfassung: ${String(assessment.summary).replace(/\s+/g, ' ').trim()}`,
-      '',
-      'Kriterien:',
-    ];
-    for (const c of scorecard.criteria) {
-      const item = byId[c.id];
-      const { symbol, label } = RATING_LINE[item.rating];
-      lines.push(withEvidence(`${symbol} ${c.title} (${c.type}, x${c.weight}): ${label}`, cleanEvidence(item.evidence, maxEvidence)));
+  const lines = [
+    ...header({ date, reassessment }),
+    `Empfehlung: ${result.recommendation} · Score: ${result.score}/100`,
+    `Zusammenfassung: ${String(assessment.summary).replace(/\s+/g, ' ').trim()} ${reasonSentence(scorecard, byId, result)}`,
+    '',
+    'Kriterien:',
+  ];
+  for (const c of scorecard.criteria) lines.push(criterionLine(c, byId[c.id].rating));
+  if (flags.length > 0) {
+    lines.push('', 'Hinweise:');
+    for (const f of flags) {
+      lines.push(`⚑ ${f.title}`);
+      if (f.neverReject) lines.push('  → Die Empfehlung bezieht sich nur auf diese Stelle.');
     }
-    if (flags.length > 0) {
-      lines.push('', 'Hinweise:');
-      for (const f of flags) {
-        lines.push(withEvidence(`⚑ ${f.title}`, cleanEvidence(f.evidence, maxEvidence)));
-        if (f.neverReject) lines.push('  → Die Empfehlung bezieht sich nur auf diese Stelle.');
-      }
-    }
-    lines.push('', FOOTER);
-    return lines.join('\n');
-  };
-
-  let note = '';
-  for (const maxEvidence of EVIDENCE_LENGTHS) {
-    note = build(maxEvidence);
-    if (note.length <= NOTE_MAX_LENGTH) return note;
   }
-  // Last resort (only with extreme scorecards): hard cut, footer kept.
-  return `${note.slice(0, NOTE_MAX_LENGTH - FOOTER.length - 3)}…\n\n${FOOTER}`;
+  const note = lines.join('\n');
+  // Last resort (only with extreme scorecards or summaries): hard cut at the JOIN limit.
+  return note.length <= NOTE_MAX_LENGTH ? note : `${note.slice(0, NOTE_MAX_LENGTH - 1)}…`;
 }
 
 /**
@@ -114,11 +158,9 @@ function buildNote({ scorecard, assessment, result, promptVersion, model, date, 
  */
 function buildManualReviewNote({ scorecard, reason, promptVersion, model, date, reassessment = false }) {
   return [
-    ...header({ promptVersion, model, date, reassessment, jobTitle: scorecard.jobTitle }),
+    ...header({ date, reassessment }),
     'Empfehlung: keine – bitte manuell prüfen',
     `Grund: ${MANUAL_REVIEW_REASONS[reason] || 'Unbekannter Fehler.'}`,
-    '',
-    FOOTER,
   ].join('\n');
 }
 
@@ -162,6 +204,7 @@ if (typeof module !== 'undefined' && module.exports) {
     tagsFor,
     mergeTags,
     formatDate,
+    reasonSentence,
     MANUAL_REVIEW_REASONS,
     NOTE_MAX_LENGTH,
   };

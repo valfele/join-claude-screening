@@ -14,7 +14,7 @@ Local prototype of an n8n workflow that pre-screens JOIN applications with Claud
 | 3 | JOIN API check ([findings](docs/join-api-notes.md)) | done |
 | 4 | Workflow dry run (test job, `WRITE_BACK=false`) | done |
 | 5 | Write-back on test job ([acceptance results](docs/acceptance-phase5.md)) | done (approved 2026-12-11); schedule on for test jobs |
-| 6 | Live jobs (only after explicit OK + DPA) | – |
+| 6 | Live jobs (only after explicit OK + DPA) | Sales Manager live (note + tag in JOIN since 2026-12-14); Senior Sales Manager live since 2026-12-14 (after dry run + review) |
 | 7 | Handover to company n8n | – |
 
 ## Requirements
@@ -91,7 +91,7 @@ npm run screening -- --reset-test-job   # same, but assess the TEST job's applic
 - **Schedule:** 08, 10, 12, 14 and 16 h, Mon–Fri (Berlin time), while the workflow is active and Docker runs on this PC. Runs without new applications cost nothing (no Claude call).
 - **Start manually:** n8n → workflow "JOIN KI-Screening" → button *Execute workflow* (bottom centre). Or `npm run screening`.
 - **Applications without CV** are not assessed: no note, no tag (log status `skipped`).
-- **Error alerts** go to the Teams channel behind `TEAMS_WEBHOOK_URL` (.env): one message per run with the applications that failed (ids + step only), and one if a run aborts as a whole (workflow "JOIN KI-Screening – Fehlermeldung"). Test: `node scripts/test-teams.mjs`. Errors are also always in the processing log (filter `status` = error) and failed runs under the workflow's *Executions* tab.
+- **Teams messages** go to the channel behind `TEAMS_WEBHOOK_URL` (.env): one message per run in which at least one application was processed (counts per job and recommendation, dry run or written, Claude usage, failed applications with id + step – no names), nothing for runs without new applications; plus one message if a run aborts as a whole (workflow "JOIN KI-Screening – Fehlermeldung"). Connection test (sends "KI-Screening: Testnachricht"): `npm run teams:check`. Errors are also always in the processing log (filter `status` = error) and failed runs under the workflow's *Executions* tab.
 
 ### Teams webhook for error alerts (one-time, Valentin)
 In Teams: channel → **⋯** → **Workflows** → template *Post to a channel when a webhook request is received* → name → *Next* → team + channel → *Add workflow* → copy the link → `.env`: `TEAMS_WEBHOOK_URL=<link>` (never share it – anyone with it can post). Then `docker compose up -d` and `npm run deploy`.
@@ -105,6 +105,18 @@ docker compose logs -f n8n  # logs
 # update n8n: raise N8N_VERSION, then: docker compose pull; docker compose up -d
 ```
 
+### Review before write-back (phase 6)
+
+```powershell
+npm run review              # data/reports/pruefbericht-<jobId>.html: all results of the live job(s), sorted, with JOIN links
+npm run review -- 17024391  # one job
+```
+
+The workflow rewrites these reports itself after every run with new applications (node "Prüfbericht speichern", folder `data/reports` mounted as `/files/reports`, the only folder n8n may write to). `npm run review` only regenerates them on demand. The report contains note texts and the anonymised evidence quotes (no names). It stays local in `data/`: don't pass it on.
+When `WRITE_BACK` is switched to `true`, results from the dry run that are not yet in JOIN are written **as stored**
+(exactly the reviewed note and tags, no new Claude call; log column `storedWrite` = true). The same applies to a note
+or tag write that failed earlier.
+
 ## Settings (`.env`)
 
 | Variable | Meaning |
@@ -115,12 +127,14 @@ docker compose logs -f n8n  # logs
 | `ANTHROPIC_MODEL` | Claude Sonnet model id |
 | `JOIN_JOB_IDS` | Comma-separated JOIN job ids the workflow may touch (allowlist) |
 | `WRITE_BACK` | `false` = results only in local log; `true` = note + tag in JOIN |
-| `PROMPT_VERSION` | `screening-v2` (current) |
-| `TEAMS_WEBHOOK_URL` | Teams webhook link for error alerts (secret) |
+| `DRY_RUN_JOB_IDS` | optional: jobs that stay in the dry run although `WRITE_BACK=true` (new job: dry run, review, then remove it here) |
+| `PROMPT_VERSION` | `screening-v4` (current) |
+| `TEAMS_WEBHOOK_URL` | Teams webhook link for run messages and error alerts (secret) |
 | `CLAUDE_MODE` | `mock` = test mode without Claude (default), `live` = real Claude call |
-| `CLAUDE_THINKING` | `off` / `low` / `medium` (default) / `high` – see [prompts/screening-v2.md](prompts/screening-v2.md) |
+| `CLAUDE_THINKING` | `off` / `low` / `medium` (default) / `high` – see [prompts/screening-v4.md](prompts/screening-v4.md) |
 | `SCREENING_START_DATE` | optional: only applications created on/after this date (e.g. `2026-12-01`) |
 | `MAX_PER_RUN` | optional cost guard, default 25 applications per run |
+| `JOIN_APP_URL_TEMPLATE` | optional: link to one application in the JOIN web app with `{applicationId}` / `{candidateId}` / `{jobId}` – used by the review report |
 | `N8N_VERSION` | optional n8n image tag (default pinned in compose: `3.5.6`) |
 
 Only the non-secret settings (`ANTHROPIC_MODEL`, `JOIN_JOB_IDS`, `WRITE_BACK`, `PROMPT_VERSION`) are passed into the n8n container. API keys live in n8n credentials only.
