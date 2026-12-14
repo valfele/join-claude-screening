@@ -91,7 +91,7 @@ npm run screening -- --reset-test-job   # same, but assess the TEST job's applic
 - **Schedule:** 08, 10, 12, 14 and 16 h, Mon–Fri (Berlin time), while the workflow is active and Docker runs on this PC. Runs without new applications cost nothing (no Claude call).
 - **Start manually:** n8n → workflow "JOIN KI-Screening" → button *Execute workflow* (bottom centre). Or `npm run screening`.
 - **Applications without CV** are not assessed: no note, no tag (log status `skipped`).
-- **Error alerts** go to the Teams channel behind `TEAMS_WEBHOOK_URL` (.env): one message per run with the applications that failed (ids + step only), and one if a run aborts as a whole (workflow "JOIN KI-Screening – Fehlermeldung"). Test: `node scripts/test-teams.mjs`. Errors are also always in the processing log (filter `status` = error) and failed runs under the workflow's *Executions* tab.
+- **Teams messages** go to the channel behind `TEAMS_WEBHOOK_URL` (.env): one message per run in which at least one application was processed (counts per job and recommendation, dry run or written, Claude usage, failed applications with id + step – no names), nothing for runs without new applications; plus one message if a run aborts as a whole (workflow "JOIN KI-Screening – Fehlermeldung"). Connection test (sends "KI-Screening: Testnachricht"): `node scripts/test-teams.mjs`. Errors are also always in the processing log (filter `status` = error) and failed runs under the workflow's *Executions* tab.
 
 ### Teams webhook for error alerts (one-time, Valentin)
 In Teams: channel → **⋯** → **Workflows** → template *Post to a channel when a webhook request is received* → name → *Next* → team + channel → *Add workflow* → copy the link → `.env`: `TEAMS_WEBHOOK_URL=<link>` (never share it – anyone with it can post). Then `docker compose up -d` and `npm run deploy`.
@@ -128,7 +128,7 @@ or tag write that failed earlier.
 | `JOIN_JOB_IDS` | Comma-separated JOIN job ids the workflow may touch (allowlist) |
 | `WRITE_BACK` | `false` = results only in local log; `true` = note + tag in JOIN |
 | `PROMPT_VERSION` | `screening-v2` (current) |
-| `TEAMS_WEBHOOK_URL` | Teams webhook link for error alerts (secret) |
+| `TEAMS_WEBHOOK_URL` | Teams webhook link for run messages and error alerts (secret) |
 | `CLAUDE_MODE` | `mock` = test mode without Claude (default), `live` = real Claude call |
 | `CLAUDE_THINKING` | `off` / `low` / `medium` (default) / `high` – see [prompts/screening-v2.md](prompts/screening-v2.md) |
 | `SCREENING_START_DATE` | optional: only applications created on/after this date (e.g. `2026-12-01`) |

@@ -204,3 +204,41 @@ test('stored result: the log row marks it, the run summary does not count it as 
   assert.match(wf.nodes.find((n) => n.name === 'Protokoll-Zeile').parameters.jsCode, /storedWrite: Boolean\(r\.storedWrite\)/);
   assert.match(wf.nodes.find((n) => n.name === 'Lauf-Zusammenfassung').parameters.jsCode, /mode === 'live' && !r\.storedWrite/);
 });
+
+// --- Teams message per run with new applications ---
+const runSummary = (rows) =>
+  runNode('Lauf-Zusammenfassung', { env: {}, nodes: { Konfiguration: [{ jobId: '1', scorecard: { jobTitle: 'Sales Manager (m/w/d)' } }] }, input: rows });
+const alertText = async (summary, env) => {
+  const out = await runNode('Fehlermeldung vorbereiten', { env: { TEAMS_WEBHOOK_URL: 'https://example.invalid/x', ...env }, json: summary });
+  return out.length ? out[0].json.payload.attachments[0].content.body.map((b) => b.text) : null;
+};
+
+test('Teams: a run without new applications sends nothing', async () => {
+  assert.equal(await alertText({ processed: 0, byJob: {}, errors: [] }, {}), null);
+  const [sum] = await runSummary([{ applicationId: 1, jobId: 1, status: 'done', recommendation: 'Ja', mode: 'live', tokensIn: 8000, tokensOut: 1200 }]);
+  assert.equal(await alertText(sum.json, { TEAMS_WEBHOOK_URL: '' }), null); // no webhook configured
+});
+
+test('Teams: a run with new applications reports counts per job, dry run or written, cost – no personal data', async () => {
+  const [sum] = await runSummary([
+    { applicationId: 1, jobId: 1, status: 'done', recommendation: 'Ja', mode: 'live', tokensIn: 8000, tokensOut: 1200, noteText: 'geheim' },
+    { applicationId: 2, jobId: 1, status: 'done', recommendation: 'Nein', mode: 'live', tokensIn: 8000, tokensOut: 1200 },
+    { applicationId: 3, jobId: 1, status: 'error', step: 'cv_download', errorMessage: 'HTTP 404', mode: 'live' },
+  ]);
+  const dry = await alertText(sum.json, { WRITE_BACK: 'false' });
+  assert.equal(dry[0], 'KI-Screening: 3 neue Bewerbungen geprüft – 1 Fehler');
+  assert.ok(dry.includes('- Sales Manager (m/w/d): 3 geprüft – Ja 1 · Nein 1 · Fehler 1'));
+  assert.ok(dry.some((l) => l.startsWith('Probelauf')));
+  assert.ok(dry.some((l) => /Claude: 2 Aufruf/.test(l)));
+  assert.ok(dry.some((l) => l.includes('Bewerbung 3') && l.includes('cv_download')));
+  assert.ok(!dry.join('\n').includes('geheim'));
+  const live = await alertText(sum.json, { WRITE_BACK: 'true' });
+  assert.ok(live.some((l) => l.startsWith('Notiz und KI-Tag stehen in JOIN')));
+});
+
+test('Teams: writing stored dry-run results is reported without counting them as new', async () => {
+  const [sum] = await runSummary([{ applicationId: 1, jobId: 1, status: 'done', recommendation: 'Ja', mode: 'live', storedWrite: true, writeBack: true, tokensIn: 8000 }]);
+  const t = await alertText(sum.json, { WRITE_BACK: 'true' });
+  assert.equal(t[0], 'KI-Screening: 1 Ergebnis(se) nach JOIN geschrieben');
+  assert.ok(!t.some((l) => /Claude:/.test(l)));
+});
