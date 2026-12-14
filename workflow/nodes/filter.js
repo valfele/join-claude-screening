@@ -43,6 +43,8 @@ for (const page of $('JOIN: Bewerbungen auflisten').all()) {
         scorecard: scorecards.get(String(a.jobId)),
         attempts: prev && !reassessment ? Number(prev.attempts || 0) : 0,
         reassessment,
+        // header "Neubewertung" only if an earlier note of this assessment is actually in JOIN
+        reassessmentNote: reassessment && Boolean(prev.writeBack || prev.noteId),
         storedWrite: Boolean(stored),
         stored,
         // note already in JOIN, only the tags failed last time -> do not create a second note

@@ -37,6 +37,21 @@ do {
 const ORDER = { Ja: 0, Unsicher: 1, 'manual review': 2, Nein: 3 };
 const rank = (r) => (r.status === 'done' || r.status === 'manual_review' ? (ORDER[r.recommendation] ?? 4) : r.status === 'skipped' ? 5 : 6);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const RATING = { met: 'erfüllt', partial: 'teilweise', not_met: 'nicht erfüllt', not_assessable: 'nicht beurteilbar' };
+const parse = (j) => {
+  try {
+    return JSON.parse(j || '[]');
+  } catch {
+    return [];
+  }
+};
+// Evidence quotes (anonymised) per criterion and flag – no longer in the JOIN note, only here and in the log.
+const evidence = (r, sc) => {
+  const titles = new Map([...(sc.criteria || []), ...(sc.flags || [])].map((c) => [c.id, c.title]));
+  const crit = parse(r.criteriaJson).map((c) => `<li><b>${esc(titles.get(c.id) || c.id)}</b>: ${esc(RATING[c.rating] || c.rating)}${c.evidence ? ` – <i>„${esc(c.evidence)}“</i>` : ''}</li>`);
+  const flags = parse(r.flagsJson).filter((f) => f.raised).map((f) => `<li>⚑ <b>${esc(titles.get(f.id) || f.id)}</b>${f.evidence ? ` – <i>„${esc(f.evidence)}“</i>` : ''}</li>`);
+  return crit.length || flags.length ? `<details><summary>Belege aus dem Lebenslauf (nur hier, nicht in JOIN)</summary><ul>${[...crit, ...flags].join('')}</ul></details>` : '';
+};
 const LABEL = { skipped: 'übersprungen (kein Lebenslauf)', error: 'Fehler', reassess: 'wird neu bewertet' };
 
 fs.mkdirSync(path.join(ROOT, 'data'), { recursive: true });
@@ -87,7 +102,7 @@ ${list
   .map(
     (r) => `<section id="${anchor(r)}"><h3>Bewerbung ${esc(r.applicationId)} – ${esc(verdict(r))}${r.score != null ? ` (Score ${esc(r.score)})` : ''}</h3>
 <div class="muted">${link(r) ? `<a href="${esc(link(r))}" target="_blank" rel="noopener">in JOIN öffnen</a> · ` : ''}Grund: ${esc(r.reason || r.step || '–')} · Modell: ${esc(r.model)} · Prompt: ${esc(r.promptVersion)} · bewertet: ${esc(r.processedAt ? new Date(r.processedAt).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }) : '')}${r.errorMessage ? ` · Fehler: ${esc(r.errorMessage)}` : ''}</div>
-<pre>${esc(r.noteText || '(keine Notiz)')}</pre></section>`,
+<pre>${esc(r.noteText || '(keine Notiz)')}</pre>${evidence(r, sc)}</section>`,
   )
   .join('\n')}
 </body></html>

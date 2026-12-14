@@ -120,6 +120,8 @@ Rules:
 - You do not make decisions; a human reviews every application.
 ```
 
+Current version: [prompts/screening-v3.md](../prompts/screening-v3.md) (adds: structured output instead of a forced tool, length limits, and – 2026-12-14 – explicit evidence only, language levels "in preparation" do not count, internships/working-student/student assistant jobs are not permanent employment).
+
 User message: job title + job description text, the scorecard JSON, the screening answers, the anonymised CV text, then the anonymised cover letter (or a note that there is none), each in its own clearly labelled block. "CV text" in the rules above includes the cover letter.
 
 **Output schema** (structured output; `maxLength` is not supported there and is checked in code by `validateAssessment`)
@@ -196,28 +198,28 @@ In JOIN, notes and tags belong to the **candidate**, not to the application. A c
 **Note** (candidate note via JOIN "Create a candidate note"; German, plain text)
 
 ```text
-KI-Vorabeinschätzung (screening-v1, <model id>, <date>)
-Stelle: <jobTitle>
+KI-Vorabeinschätzung (<date>)
 Empfehlung: Ja | Unsicher | Nein · Score: 78/100
 Zusammenfassung: <summary>
 
 Kriterien:
-✔ B2B sales >= 3 years (MUST, x3): erfüllt – "<evidence>"
-◐ Corporate wellbeing market (NICE, x2): teilweise – "<evidence>"
-✘ ... : nicht erfüllt
-? ... : nicht beurteilbar
+✔ Pflicht – B2B sales >= 3 years: erfüllt
+◐ Corporate wellbeing market: teilweise
+✘ ...: nicht erfüllt
+? ...: nicht beurteilbar
+✔ Ausschluss – Sucht keine Vollzeitstelle: trifft nicht zu
 
 Hinweise:
-⚑ Weniger als 3 Jahre B2B-Vertrieb – "<evidence>"
+⚑ Weniger als 3 Jahre B2B-Vertrieb
   → Die Empfehlung bezieht sich nur auf diese Stelle.
-
-Hinweis: Automatisch erstellte Empfehlung. Die Entscheidung trifft ein Mensch.
 ```
+
+- Short format (Valentin, 2026-12-14): date only in the header (prompt version, model id and job are in the processing log; the job is clear from the tag), no evidence quotes and no footer in the note. MUST criteria are marked "Pflicht –", NICE criteria have no marker, EXCLUDE criteria read "Ausschluss – … : trifft zu / trifft nicht zu".
 
 - The "Hinweise" block appears only if at least one flag is raised; the "→ … nur auf diese Stelle" line only for flags with `neverReject: true`.
 
 - Notes must not contain the anonymised CV text or the raw prompt.
-- JOIN limits: max. 2,500 characters per note, notes cannot be edited, max. 50 notes per candidate. Evidence in the note is shortened to 100 characters (`…`); if the note is still too long, evidence is shortened further and finally omitted. The full evidence stays in the processing log. A re-assessment adds a new note (the old one stays).
+- JOIN limits: max. 2,500 characters per note, notes cannot be edited, max. 50 notes per candidate. A note longer than that is cut (`…`). The evidence quotes stay in the processing log and in the review report. A re-assessment adds a new note (the old one stays).
 - Note endpoint: `POST /v3/candidates/{candidateId}/notes` with `{ "content": "<note>" }`.
 
 ## Reliability

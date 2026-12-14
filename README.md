@@ -127,10 +127,10 @@ or tag write that failed earlier.
 | `ANTHROPIC_MODEL` | Claude Sonnet model id |
 | `JOIN_JOB_IDS` | Comma-separated JOIN job ids the workflow may touch (allowlist) |
 | `WRITE_BACK` | `false` = results only in local log; `true` = note + tag in JOIN |
-| `PROMPT_VERSION` | `screening-v2` (current) |
+| `PROMPT_VERSION` | `screening-v3` (current) |
 | `TEAMS_WEBHOOK_URL` | Teams webhook link for run messages and error alerts (secret) |
 | `CLAUDE_MODE` | `mock` = test mode without Claude (default), `live` = real Claude call |
-| `CLAUDE_THINKING` | `off` / `low` / `medium` (default) / `high` – see [prompts/screening-v2.md](prompts/screening-v2.md) |
+| `CLAUDE_THINKING` | `off` / `low` / `medium` (default) / `high` – see [prompts/screening-v3.md](prompts/screening-v3.md) |
 | `SCREENING_START_DATE` | optional: only applications created on/after this date (e.g. `2026-12-01`) |
 | `MAX_PER_RUN` | optional cost guard, default 25 applications per run |
 | `JOIN_APP_URL_TEMPLATE` | optional: link to one application in the JOIN web app with `{applicationId}` / `{candidateId}` / `{jobId}` – used by the review report |

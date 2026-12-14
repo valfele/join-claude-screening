@@ -242,3 +242,11 @@ test('Teams: writing stored dry-run results is reported without counting them as
   assert.equal(t[0], 'KI-Screening: 1 Ergebnis(se) nach JOIN geschrieben');
   assert.ok(!t.some((l) => /Claude:/.test(l)));
 });
+
+test('reassessment: header "Neubewertung" only if an earlier note is in JOIN', async () => {
+  const dry = await filterRun({ ...dryRow, status: 'reassess', writeBack: false }, { WRITE_BACK: 'false' });
+  assert.equal(dry[0].json.reassessment, true);
+  assert.equal(dry[0].json.reassessmentNote, false);
+  const written = await filterRun({ ...dryRow, status: 'reassess', writeBack: true, noteId: 5 }, { WRITE_BACK: 'true' });
+  assert.equal(written[0].json.reassessmentNote, true);
+});

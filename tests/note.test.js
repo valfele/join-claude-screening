@@ -29,20 +29,17 @@ test('note matches the format from the spec', () => {
   assert.deepEqual(result, { score: 78, recommendation: 'Unsicher', reason: 'must_not_assessable' });
 
   const expected = [
-    'KI-Vorabeinschätzung (screening-v1, claude-sonnet-test, 11.12.2026)',
-    'Stelle: Test Sales Manager (m/w/d)',
+    'KI-Vorabeinschätzung (11.12.2026)',
     'Empfehlung: Unsicher · Score: 78/100',
     'Zusammenfassung: Langjährige Erfahrung im B2B-SaaS-Vertrieb. Keine Angabe zu Deutschkenntnissen auf C1-Niveau.',
     '',
     'Kriterien:',
-    '✔ B2B-Neukundenvertrieb >= 3 Jahre (MUST, x3): erfüllt – "Seit über 6 Jahren im B2B-Neukundenvertrieb"',
-    '? Deutsch verhandlungssicher (MUST, x1): nicht beurteilbar',
-    "✔ Subscription-/SaaS-Vertrieb (NICE, x2): erfüllt – \"Vertrieb einer SaaS-Lösung für 'Mitarbeiter-Benefits'\"",
-    '◐ Markt Corporate Wellbeing / BGM (NICE, x2): teilweise – "Corporate-Wellbeing-Plattform"',
-    '✔ Wohnort im Vertriebsgebiet Süd (NICE, x1): erfüllt – "Stuttgart"',
-    '✘ Laufendes Wettbewerbsverbot (EXCLUDE, x1): nicht erfüllt',
-    '',
-    'Hinweis: Automatisch erstellte Empfehlung. Die Entscheidung trifft ein Mensch.',
+    '✔ Pflicht – B2B-Neukundenvertrieb >= 3 Jahre: erfüllt',
+    '? Pflicht – Deutsch verhandlungssicher: nicht beurteilbar',
+    '✔ Subscription-/SaaS-Vertrieb: erfüllt',
+    '◐ Markt Corporate Wellbeing / BGM: teilweise',
+    '✔ Wohnort im Vertriebsgebiet Süd: erfüllt',
+    '✔ Ausschluss – Laufendes Wettbewerbsverbot: trifft nicht zu',
   ].join('\n');
 
   assert.equal(buildNote({ ...base, result }), expected);
@@ -51,7 +48,7 @@ test('note matches the format from the spec', () => {
 test('re-assessment note says "Neubewertung"', () => {
   const result = computeScore(scorecard, assessment);
   const note = buildNote({ ...base, result, reassessment: true });
-  assert.match(note.split('\n')[0], /^KI-Vorabeinschätzung – Neubewertung \(screening-v1, claude-sonnet-test, 11\.12\.2026\)$/);
+  assert.match(note.split('\n')[0], /^KI-Vorabeinschätzung – Neubewertung \(11\.12\.2026\)$/);
 });
 
 test('date is formatted in Berlin time', () => {
@@ -64,12 +61,9 @@ test('manual review note', () => {
   assert.equal(
     note,
     [
-      'KI-Vorabeinschätzung (screening-v1, claude-sonnet-test, 11.12.2026)',
-      'Stelle: Test Sales Manager (m/w/d)',
+      'KI-Vorabeinschätzung (11.12.2026)',
       'Empfehlung: keine – bitte manuell prüfen',
       'Grund: Aus dem Lebenslauf ließ sich kein Text auslesen (z. B. eingescannte PDF oder Bild).',
-      '',
-      'Hinweis: Automatisch erstellte Empfehlung. Die Entscheidung trifft ein Mensch.',
     ].join('\n'),
   );
 });
@@ -104,15 +98,17 @@ test('mergeTags replaces only this job\'s KI tag, keeps manual tags and other jo
   assert.deepEqual(mergeTags(undefined, 'KI Senior: Ja', senior), ['KI Senior: Ja']);
 });
 
-test('evidence in the note is shortened to 100 characters', () => {
-  const long = { ...assessment, criteria: assessment.criteria.map((c) => ({ ...c, evidence: c.evidence ? 'x'.repeat(300) : '' })) };
-  const note = buildNote({ ...base, assessment: long, result: computeScore(scorecard, long) });
-  const line = note.split('\n').find((l) => l.startsWith('✔ B2B'));
-  assert.equal(line, `✔ B2B-Neukundenvertrieb >= 3 Jahre (MUST, x3): erfüllt – "${'x'.repeat(99)}…"`);
+test('note contains no evidence quotes, no prompt version, no model, no job title, no footer', () => {
+  const note = buildNote({ ...base, result: computeScore(scorecard, assessment) });
+  for (const c of assessment.criteria) if (c.evidence) assert.ok(!note.includes(c.evidence), c.id);
+  assert.doesNotMatch(note, /screening-v1|claude-sonnet-test|Stelle:|Automatisch erstellte|MUST|NICE|EXCLUDE/);
+  // EXCLUDE that applies reads "trifft zu" with ✘
+  const ex = { ...assessment, criteria: assessment.criteria.map((c) => (c.id === 'non-compete' ? { ...c, rating: 'met' } : c)) };
+  assert.match(buildNote({ ...base, assessment: ex, result: computeScore(scorecard, ex) }), /✘ Ausschluss – Laufendes Wettbewerbsverbot: trifft zu/);
 });
 
 test('note stays within JOIN\'s 2,500 characters even in the worst case', () => {
-  const big = require('../scorecards/sales-manager-digital-health.json'); // 13 criteria + flag
+  const big = require('../scorecards/sales-manager-digital-health.json'); // all criteria + flag
   const worst = {
     summary: 'z'.repeat(600),
     criteria: big.criteria.map((c) => ({ id: c.id, rating: 'partial', evidence: 'y'.repeat(300) })),
@@ -121,13 +117,11 @@ test('note stays within JOIN\'s 2,500 characters even in the worst case', () => 
   const flags = big.flags.map((f) => ({ ...f, evidence: 'w'.repeat(300), neverReject: true }));
   const note = buildNote({ ...base, scorecard: big, assessment: worst, result: computeScore(big, worst), flags });
   assert.ok(note.length <= NOTE_MAX_LENGTH, `note has ${note.length} characters`);
-  assert.ok(note.endsWith('Die Entscheidung trifft ein Mensch.'));
-  assert.match(note, /Stelle: Sales Manager Digital Health \(m\/w\/d\)/);
   // all criteria are still listed
   for (const c of big.criteria) assert.ok(note.includes(c.title), c.title);
 });
 
 test('manual review note on re-assessment says "Neubewertung"', () => {
   const n = buildManualReviewNote({ scorecard, reason: 'no_text', promptVersion: 'screening-v2', model: 'm', date: new Date('2026-12-11T10:00:00Z'), reassessment: true });
-  assert.match(n, /^KI-Vorabeinschätzung – Neubewertung \(screening-v2, m, 11\.12\.2026\)/);
+  assert.match(n, /^KI-Vorabeinschätzung – Neubewertung \(11\.12\.2026\)/);
 });
