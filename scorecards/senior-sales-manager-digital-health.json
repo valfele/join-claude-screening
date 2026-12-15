@@ -77,11 +77,27 @@
       "source": "cv"
     },
     {
+      "id": "verweildauer-stabil",
+      "type": "NICE",
+      "weight": 2,
+      "title": "Stabile Verweildauer (Jobs meist ≥ 1,5 Jahre)",
+      "description": "Feste Anstellungen nach der Ausbildung, gezählt je Arbeitgeber (Beförderungen und Wechsel innerhalb einer Firma zählen zusammen). Erfüllt: höchstens eine beendete Anstellung kürzer als 1,5 Jahre, oder noch keine beendete Anstellung. Teilweise: zwei beendete Anstellungen kürzer als 1,5 Jahre. Nicht erfüllt: drei oder mehr beendete Anstellungen kürzer als 1,5 Jahre (häufige Jobwechsel). Die aktuelle Stelle zählt nie als kurz. Praktika, Werkstudenten- und Studentenjobs, Ausbildung, Elternzeit und Lücken zählen nicht mit. Fehlen die Zeitangaben: nicht beurteilbar.",
+      "source": "cv"
+    },
+    {
       "id": "keine-vollzeit",
       "type": "EXCLUDE",
       "weight": 1,
       "title": "Sucht keine Vollzeitstelle",
       "description": "Bewerbung erkennbar für Praktikum, Werkstudentenjob oder Teilzeit.",
+      "source": "cv"
+    },
+    {
+      "id": "deutsch-b2-oder-schlechter",
+      "type": "EXCLUDE",
+      "weight": 1,
+      "title": "Deutsch laut Lebenslauf B2 oder schlechter",
+      "description": "Trifft zu (met) nur, wenn der Lebenslauf das Deutschniveau ausdrücklich mit B2 oder niedriger angibt: B2, B1, A1–A2, Grundkenntnisse, Basic oder Intermediate. Ein Niveau in Vorbereitung zählt nicht als erreicht (z. B. „B2, C1 in Vorbereitung“ = trifft zu). Trifft nicht zu (not_met): C1, C2, fließend, verhandlungssicher oder Muttersprache. Nur „gut“/„good“ ohne Niveau: teilweise. Keine Angabe zu Deutsch: nicht beurteilbar. Kundengespräche finden auf Deutsch statt.",
       "source": "cv"
     }
   ],

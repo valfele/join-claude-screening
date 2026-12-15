@@ -28,7 +28,7 @@ test('flag does not change score or recommendation (neverReject: recommendation 
   const b = computeScore(senior, withFlag);
   assert.deepEqual(a, b);
   assert.equal(b.recommendation, 'Nein'); // MUST not met
-  assert.equal(b.score, 85); // (20 - 3) / 20 = 0.85
+  assert.equal(b.score, 86); // (22 - 3) / 22 = 0.864
 });
 
 test('raised flag -> KI-Hinweis tag in addition to the KI tag', () => {
@@ -157,12 +157,36 @@ test('validateScorecard: flag tag must start with "KI-Hinweis:", ids unique', ()
 });
 
 test('thresholds are per job: same ratings, different thresholds -> different recommendation', () => {
-  // score 85 with the senior scorecard (see above) but MUST met this time: rate b2b met, wiederkehrende-umsaetze not_met
-  const assessment = seniorAssessment({ 'wiederkehrende-umsaetze': 'not_met' }); // (20 - 3) / 20 = 85
-  assert.equal(computeScore(senior, assessment).score, 85);
+  // score 86 with the senior scorecard (see above) but MUST met this time: rate b2b met, wiederkehrende-umsaetze not_met
+  const assessment = seniorAssessment({ 'wiederkehrende-umsaetze': 'not_met' }); // (22 - 3) / 22 = 86
+  assert.equal(computeScore(senior, assessment).score, 86);
   assert.equal(computeScore(senior, assessment).recommendation, 'Ja'); // yes: 60
   const stricter = { ...senior, thresholds: { yes: 90, unsure: 80 } };
   assert.equal(computeScore(stricter, assessment).recommendation, 'Unsicher');
   const strictest = { ...senior, thresholds: { yes: 95, unsure: 90 } };
-  assert.deepEqual(computeScore(strictest, assessment), { score: 85, recommendation: 'Nein', reason: 'score_low' });
+  assert.deepEqual(computeScore(strictest, assessment), { score: 86, recommendation: 'Nein', reason: 'score_low' });
+});
+
+test('both live jobs: German B2 or lower is an exclusion (Nein, named in the summary), short job stays lower the score', () => {
+  const { buildNote } = require('../src/note');
+  for (const sc of [senior, require('../scorecards/sales-manager-digital-health.json')]) {
+    const rate = (o) => ({
+      summary: 'Kurze Zusammenfassung.',
+      criteria: sc.criteria.map((c) => ({ id: c.id, rating: o[c.id] || (c.type === 'EXCLUDE' ? 'not_met' : 'met'), evidence: '' })),
+      flags: (sc.flags || []).map((f) => ({ id: f.id, raised: false, evidence: '' })),
+    });
+    const german = rate({ 'deutsch-b2-oder-schlechter': 'met' });
+    assert.deepEqual(validateAssessment(german, sc), []);
+    const r = computeScore(sc, german);
+    assert.deepEqual([r.recommendation, r.reason], ['Nein', 'exclude_met']);
+    const note = buildNote({ scorecard: sc, assessment: german, result: r, date: '2026-12-15T10:00:00Z' });
+    assert.match(note, /Einschätzung Nein, weil das Ausschlusskriterium „Deutsch laut Lebenslauf B2 oder schlechter“ zutrifft\./);
+    assert.match(note, /✘ Ausschluss – Deutsch laut Lebenslauf B2 oder schlechter: trifft zu/);
+    // not stated -> no exclusion
+    assert.notEqual(computeScore(sc, rate({ 'deutsch-b2-oder-schlechter': 'not_assessable' })).reason, 'exclude_met');
+    // frequent job changes lower the score
+    const stable = computeScore(sc, rate({})).score;
+    assert.ok(computeScore(sc, rate({ 'verweildauer-stabil': 'not_met' })).score < stable);
+    assert.ok(computeScore(sc, rate({ 'verweildauer-stabil': 'partial' })).score < stable);
+  }
 });
