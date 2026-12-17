@@ -101,7 +101,12 @@ Criterion and flag ids are limited to the scorecard's ids; `flags` exists only i
               "englisch-fliessend",
               "wohnort-zielregion",
               "reisebereitschaft",
-              "keine-vollzeit"
+              "verweildauer-stabil",
+              "gesundheit-fitness-bezug",
+              "telefonakquise-aussendienst",
+              "keine-vollzeit",
+              "deutsch-unter-c2",
+              "wohnort-ausserhalb-deutschland"
             ]
           },
           "rating": {

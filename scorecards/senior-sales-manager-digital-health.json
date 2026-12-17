@@ -31,9 +31,9 @@
     {
       "id": "abschlussstaerke-zahlen",
       "type": "NICE",
-      "weight": 3,
+      "weight": 4,
       "title": "Abschlussstärke mit Zahlen",
-      "description": "Quote, Umsatz, Dealgröße, Rankings oder Auszeichnungen. Ohne Zahlen im CV gilt „nicht beurteilbar“; kein Grund für ein Nein, Zahlen werden im Interview abgefragt.",
+      "description": "Erfüllt: klare Zahlen wie Umsatz, Quote, Zielerreichung oder Dealgröße, durchgängig über die Vertriebsstationen. Teilweise: nur ausgewählte Zahlen (z. B. einzelne Jahre oder Quartale derselben Stelle, einzelne Highlights) oder nur Rankings/Auszeichnungen ohne Werte. Nicht erfüllt: Vertriebserfahrung, aber keine Zahlen.",
       "source": "cv"
     },
     {
@@ -77,11 +77,67 @@
       "source": "cv"
     },
     {
+      "id": "verweildauer-stabil",
+      "type": "NICE",
+      "weight": 2,
+      "title": "Stabile Verweildauer (Jobs meist ≥ 1,5 Jahre)",
+      "description": "Feste Anstellungen nach der Ausbildung, gezählt je Arbeitgeber (Beförderungen und Wechsel innerhalb einer Firma zählen zusammen). Erfüllt: höchstens eine beendete Anstellung kürzer als 1,5 Jahre, oder noch keine beendete Anstellung. Teilweise: zwei beendete Anstellungen kürzer als 1,5 Jahre. Nicht erfüllt: drei oder mehr beendete Anstellungen kürzer als 1,5 Jahre (häufige Jobwechsel). Die aktuelle Stelle zählt nie als kurz. Praktika, Werkstudenten- und Studentenjobs, Ausbildung, Elternzeit und Lücken zählen nicht mit. Fehlen die Zeitangaben: nicht beurteilbar.",
+      "source": "cv"
+    },
+    {
+      "id": "studium",
+      "type": "NICE",
+      "weight": 1,
+      "title": "Abgeschlossenes Studium",
+      "description": "Erfüllt: abgeschlossenes Studium (Bachelor, Master, Diplom); Fachrichtung egal. Teilweise: Studium ohne Abschluss.",
+      "source": "cv"
+    },
+    {
+      "id": "gesundheit-fitness-bezug",
+      "type": "NICE",
+      "weight": 2,
+      "title": "Bezug zu Prävention, Gesundheit oder Fitness",
+      "description": "Erfüllt: Tätigkeit oder Qualifikation in Prävention, Gesundheit, Fitness oder Sport, z. B. Fitnesstrainer:in, Trainer- oder Übungsleiterlizenz, Physiotherapie, Ernährungs- oder Präventionsberatung – auch neben dem Studium. Teilweise: nur kurze Berührung, z. B. ein Praktikum oder Ehrenamt in diesem Bereich. Ein Hobby allein (z. B. „Fitness“, „Laufen“) zählt nicht. Firmenkunden-Erfahrung bei BGM- oder Firmenfitness-Anbietern zählt bei „Branchenerfahrung“.",
+      "source": "cv"
+    },
+    {
+      "id": "gruendererfahrung",
+      "type": "NICE",
+      "weight": 2,
+      "title": "Gründer- oder Start-up-Erfahrung",
+      "description": "Erfüllt: eigene Gründung (auch nebenberuflich, auch beendet oder gescheitert). Teilweise: Mitarbeit in einem frühen Start-up (Aufbauphase, kleines Team).",
+      "source": "cv"
+    },
+    {
+      "id": "telefonakquise-aussendienst",
+      "type": "NICE",
+      "weight": 2,
+      "title": "Telefonakquise oder Außendienst",
+      "description": "Erfüllt: telefonische Neukundenakquise (Kaltakquise, Outbound-Calls, Terminierung) oder Außendienst mit Kundenbesuchen. Teilweise: Vertrieb ohne erkennbare eigene Akquise, z. B. nur Inbound-Anfragen oder nur Bestandskunden.",
+      "source": "cv"
+    },
+    {
       "id": "keine-vollzeit",
       "type": "EXCLUDE",
       "weight": 1,
       "title": "Sucht keine Vollzeitstelle",
       "description": "Bewerbung erkennbar für Praktikum, Werkstudentenjob oder Teilzeit.",
+      "source": "cv"
+    },
+    {
+      "id": "deutsch-unter-c2",
+      "type": "EXCLUDE",
+      "weight": 1,
+      "title": "Deutsch unter Muttersprache/C2",
+      "description": "Kundengespräche und Verhandlungen finden auf Deutsch statt; C1 reicht nicht. Trifft zu (met), wenn der Lebenslauf das Deutschniveau mit C1 oder niedriger angibt (C1, B2, B1, A1–A2, Grundkenntnisse, Basic, Intermediate, Advanced) oder die Formularfrage „Sprichst du verhandlungssicher Deutsch (mindestens C1) …?“ mit Nein beantwortet ist. Nennt der Lebenslauf ein Niveau, gilt der Lebenslauf, auch wenn im Formular Ja steht. Ein Niveau in Vorbereitung zählt nicht als erreicht. Trifft nicht zu (not_met): C2 oder Muttersprache. Teilweise: nur „fließend“, „verhandlungssicher“ oder „sehr gut“ ohne Niveau. Keine Angabe im Lebenslauf und Formular Ja (oder nicht beantwortet): nicht beurteilbar.",
+      "source": "cv+form"
+    },
+    {
+      "id": "wohnort-ausserhalb-deutschland",
+      "type": "EXCLUDE",
+      "weight": 1,
+      "title": "Wohnort außerhalb Deutschlands",
+      "description": "Trifft zu (met) nur, wenn der Lebenslauf einen aktuellen Wohnort im Ausland nennt. Teilweise: Wohnort im Ausland, aber ein Umzug nach Deutschland ist im Lebenslauf oder Anschreiben genannt. Trifft nicht zu (not_met): aktueller Wohnort in Deutschland. Keine Ortsangabe: nicht beurteilbar. Nur der heutige Wohnort zählt, nie Staatsangehörigkeit, Geburtsort oder Herkunft.",
       "source": "cv"
     }
   ],
@@ -95,7 +151,7 @@
     }
   ],
   "thresholds": {
-    "yes": 60,
-    "unsure": 35
+    "yes": 52,
+    "unsure": 30
   }
 }
